@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
 
+// 서명 키 비밀번호는 저장소에 올리지 않는 app/keystore.properties에서 읽는다
+def ksProps = new Properties()
+def ksFile = file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+
 android {
     namespace 'com.easyswipe.app'
     compileSdk 35
@@ -15,9 +20,9 @@ android {
     signingConfigs {
         release {
             storeFile file('easyswipe.jks')
-            storePassword 'easyswipe'
-            keyAlias 'easyswipe'
-            keyPassword 'easyswipe'
+            storePassword ksProps.getProperty('storePassword')
+            keyAlias ksProps.getProperty('keyAlias', 'easyswipe')
+            keyPassword ksProps.getProperty('keyPassword')
         }
     }
 

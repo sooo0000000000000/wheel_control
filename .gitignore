@@ -5,5 +5,6 @@ local.properties
 # 서명 키는 절대 올리지 않음(이 키가 있어야 업데이트를 만들 수 있으니 따로 안전하게 보관)
 *.jks
 *.keystore
+keystore.properties
 # 빌드 결과물은 GitHub 릴리스에만 올림
 *.apk

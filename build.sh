@@ -13,6 +13,10 @@ export PATH="$(cygpath -u "$JAVA_HOME/bin"):$PATH"
 SRC="$(cd "$(dirname "$0")" && pwd)/app/src/main"
 OUT_APK="$(cd "$(dirname "$0")" && pwd)/EasySwipe.apk"
 KEYSTORE="$(cd "$(dirname "$0")" && pwd)/app/easyswipe.jks"
+# 서명 키 비밀번호는 저장소에 올리지 않는 app/keystore.properties에서 읽는다(또는 환경변수 EASYSWIPE_KS_PASS)
+PROPS="$(cd "$(dirname "$0")" && pwd)/app/keystore.properties"
+export EASYSWIPE_KS_PASS="${EASYSWIPE_KS_PASS:-$( [ -f "$PROPS" ] && sed -n 's/^storePassword=//p' "$PROPS" | tr -d '\r' )}"
+[ -n "$EASYSWIPE_KS_PASS" ] || { echo "서명 키 비밀번호가 없어요: app/keystore.properties 를 확인하세요"; exit 1; }
 W="$TOOLS/build-work"   # 한글/공백 없는 경로에서 작업
 
 rm -rf "$W" && mkdir -p "$W/gen" "$W/classes" "$W/dex"
@@ -45,7 +49,7 @@ find "$W/classes" -name '*.class' > "$W/classes.txt"
 cp "$W/base.apk" "$W/unsigned.apk"
 (cd "$W/dex" && "$JAVA_HOME/bin/jar" uf "$W/unsigned.apk" classes.dex)
 "$BT/zipalign.exe" -f -p 4 "$W/unsigned.apk" "$W/aligned.apk"
-"$BT/apksigner.bat" sign --ks "$KEYSTORE" --ks-pass pass:easyswipe --key-pass pass:easyswipe \
+"$BT/apksigner.bat" sign --ks "$KEYSTORE" --ks-pass env:EASYSWIPE_KS_PASS --key-pass env:EASYSWIPE_KS_PASS \
     --ks-key-alias easyswipe --out "$W/EasySwipe.apk" "$W/aligned.apk"
 "$BT/apksigner.bat" verify "$W/EasySwipe.apk"
 cp "$W/EasySwipe.apk" "$OUT_APK"
