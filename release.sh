@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 새 버전을 GitHub 릴리스로 배포한다.
+#   1) build.sh 와 app/build.gradle 의 버전(version-code, version-name)을 올린다
+#   2) release-notes/v<버전>.md 에 주요 업데이트 내용을 쓴다
+#   3) bash release.sh  → 빌드 → 커밋·푸시 → 릴리스 생성 → APK 첨부
+# 앱은 하루 한 번 최신 릴리스를 확인해서, 버전이 더 높으면 노트 내용과 함께 업데이트를 알려 준다.
+set -euo pipefail
+cd "$(dirname "$0")"
+REPO="sooo0000000000000/wheel_control"
+
+VER="$(grep -o -- '--version-name [0-9.]*' build.sh | awk '{print $2}')"
+TAG="v$VER"
+NOTES="release-notes/$TAG.md"
+[ -f "$NOTES" ] || { echo "릴리스 노트가 없어요: $NOTES"; exit 1; }
+
+bash build.sh
+APK="EasySwipe-$TAG.apk"
+cp EasySwipe.apk "$APK"
+
+git add -A
+git commit -m "Release $TAG" || true
+git push origin HEAD:main
+
+# GitHub 토큰: 이 PC의 git 로그인 정보를 그대로 쓴다
+TOKEN="$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')"
+[ -n "$TOKEN" ] || { echo "GitHub 로그인 정보를 찾지 못했어요"; exit 1; }
+H=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json")
+
+BODY="$(python -c 'import json,sys;print(json.dumps(open(sys.argv[1],encoding="utf-8").read()))' "$NOTES" 2>/dev/null \
+      || node -e 'console.log(JSON.stringify(require("fs").readFileSync(process.argv[1],"utf8")))' "$NOTES")"
+REL="$(curl -s "${H[@]}" -X POST "https://api.github.com/repos/$REPO/releases" \
+  -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"main\",\"name\":\"쉬운 스와이프 $VER\",\"body\":$BODY}")"
+ID="$(echo "$REL" | grep -o '"id": *[0-9]*' | head -1 | grep -o '[0-9]*')"
+[ -n "$ID" ] || { echo "릴리스를 만들지 못했어요: $REL"; exit 1; }
+
+curl -s "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
+  --data-binary @"$APK" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$APK" > /dev/null
+rm -f "$APK"
+echo "배포 완료: https://github.com/$REPO/releases/tag/$TAG"

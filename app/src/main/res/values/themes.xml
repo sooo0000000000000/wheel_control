@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- e-ink 에서도 잘 보이도록: 흰 바탕 · 검은 잉크 · 그림자/색 없음 -->
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:fontFamily">@font/suit</item>
+        <item name="android:colorAccent">#FF111111</item>
+        <item name="android:colorControlActivated">#FF111111</item>
+    </style>
+</resources>
