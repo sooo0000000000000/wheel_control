@@ -464,17 +464,29 @@ public class MainActivity extends Activity {
         remoteOffNote(card);
         card = dimBody(card, this::remoteOn);
 
+        if (Prefs.sideKeysOnly()) {
+            hint(card, "안드로이드 13 이하 기기(이북리더기 등)에서는 가운데 버튼이 이 앱에 전달되지 않아 "
+                    + "오른쪽·왼쪽 버튼 방식만 작동해요.");
+        }
+
         LinearLayout sp = sectionToggle(card, "2배속", Prefs.SC_SPEED_ON, true);
         caption(sp, "단축키");
-        radio(sp, "가운데 → 오른쪽 연속 누르기",
-                "가운데 버튼만 누르면 원래대로 재생/일시정지해요", Prefs.SC_CENTER_SPEED, false, null, null);
-        radio(sp, "가운데 버튼만 누르기",
-                "바로 2배속이 돼요. 대신 가운데 버튼으로 재생/일시정지는 못 해요", Prefs.SC_CENTER_SPEED, true,
-                null, null);
+        radioInt(sp, "가운데 → 오른쪽 연속 누르기",
+                "가운데 버튼만 누르면 원래대로 재생/일시정지해요", Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_COMBO, true);
+        radioInt(sp, "가운데 버튼만 누르기",
+                "바로 2배속이 돼요. 대신 가운데 버튼으로 재생/일시정지는 못 해요",
+                Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_CENTER, true);
+        radioInt(sp, "오른쪽 버튼만 누르기",
+                "한 번 누르면 2배속, 다시 누르면 원래 속도. 안드로이드 13 이하(이북리더기 등)는 이 방식만 작동해요",
+                Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_RIGHT, false);
 
         LinearLayout cm = sectionToggle(card, "댓글 보기", Prefs.SC_COMMENT_ON, true);
         caption(cm, "단축키");
-        keyLine(cm, "가운데 → 왼쪽 연속 누르기");
+        radioInt(cm, "가운데 → 왼쪽 연속 누르기", "다시 누르면 댓글 창이 닫혀요",
+                Prefs.SC_COMMENT_KEY, Prefs.COMMENT_KEY_COMBO, true);
+        radioInt(cm, "왼쪽 버튼만 누르기",
+                "한 번 누르면 열리고, 다시 누르면 닫혀요. 안드로이드 13 이하(이북리더기 등)는 이 방식만 작동해요",
+                Prefs.SC_COMMENT_KEY, Prefs.COMMENT_KEY_LEFT, false);
     }
 
     /** 작은 소제목(단축키 등) */
@@ -568,6 +580,38 @@ public class MainActivity extends Activity {
         });
         parent.addView(row, fullWidth());
         radios.add(new Object[]{row, key, value, dot, label, subView, sub, blockKey, blockMsg});
+    }
+
+    /**
+     * 라디오 버튼 한 줄(int 설정값 고르기). needsCenter: 가운데 버튼을 쓰는 방식이라
+     * 안드로이드 13 이하에서는 막는다.
+     */
+    private void radioInt(LinearLayout parent, String label, String sub, String key, int value,
+                          boolean needsCenter) {
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(12), 0, dp(4));
+        View dot = new View(this);
+        row.addView(dot, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        LinearLayout col = vbox();
+        col.setPadding(dp(12), 0, 0, 0);
+        col.addView(text(label, 15, INK, tfMed));
+        boolean blocked = needsCenter && Prefs.sideKeysOnly();
+        col.addView(text(blocked ? "이 기기(안드로이드 13 이하)에서는 작동하지 않아요" : sub, 13, HINT, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.setClickable(true);
+        row.setOnClickListener(v -> {
+            if (blocked) return;
+            prefs.edit().putInt(key, value).apply();
+        });
+        parent.addView(row, fullWidth());
+        intRadios.add(new Object[]{row, key, value, dot, label, blocked});
+    }
+
+    private final List<Object[]> intRadios = new ArrayList<>();   // {row, key, value, dot, label, blocked}
+
+    private int intRadioValue(String key) {
+        return Prefs.SC_SPEED_KEY.equals(key) ? Prefs.speedKey(prefs) : Prefs.commentKey(prefs);
     }
 
     /** 라디오로 고르는 boolean 설정의 기본값 */
@@ -823,6 +867,13 @@ public class MainActivity extends Activity {
             CheckBox sw = (CheckBox) t[0];
             boolean on = prefs.getBoolean((String) t[1], (Boolean) t[2]);
             if (sw.isChecked() != on) sw.setChecked(on);
+        }
+        for (Object[] r : intRadios) {
+            boolean blocked = (Boolean) r[5];
+            boolean sel = intRadioValue((String) r[1]) == (Integer) r[2];
+            ((View) r[3]).setBackground(radioDot(sel));
+            ((View) r[0]).setAlpha(blocked ? 0.35f : 1f);
+            ((View) r[0]).setContentDescription(r[4] + (blocked ? ", 이 기기에서는 작동하지 않음" : sel ? ", 선택됨" : ""));
         }
         for (Object[] r : radios) {
             boolean blocked = r[7] != null && prefs.getBoolean((String) r[7], false);

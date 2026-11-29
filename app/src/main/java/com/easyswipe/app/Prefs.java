@@ -44,6 +44,30 @@ final class Prefs {
     static final boolean DEF_SC_CENTER_SPEED = true;            // 기본: 가운데 버튼만 누르면 2배속
     static final String SC_COMMENT_ON = "sc_comment_on";      // 댓글 보기(가운데 → 왼쪽) 사용
 
+    // 단축키 방식. 안드로이드 13 이하는 가운데 버튼(재생/일시정지 키)이 앱에 오지 않는 기기가 있어
+    // (예: Boox 이북리더기) 좌/우 버튼 방식만 쓴다.
+    static final String SC_SPEED_KEY = "sc_speed_key";        // 2배속: 0 가운데→오른쪽, 1 가운데만, 2 오른쪽만
+    static final int SPEED_KEY_COMBO = 0, SPEED_KEY_CENTER = 1, SPEED_KEY_RIGHT = 2;
+    static final String SC_COMMENT_KEY = "sc_comment_key";    // 댓글: 0 가운데→왼쪽, 1 왼쪽만
+    static final int COMMENT_KEY_COMBO = 0, COMMENT_KEY_LEFT = 1;
+
+    /** 가운데 버튼을 쓸 수 없는 기기(안드로이드 13 이하) */
+    static boolean sideKeysOnly() {
+        return android.os.Build.VERSION.SDK_INT < 34;
+    }
+
+    static int speedKey(SharedPreferences p) {
+        if (sideKeysOnly()) return SPEED_KEY_RIGHT;
+        // 예전 설정(가운데만 누르기 켜기/끄기)을 이어받는다
+        int def = p.getBoolean(SC_CENTER_SPEED, DEF_SC_CENTER_SPEED) ? SPEED_KEY_CENTER : SPEED_KEY_COMBO;
+        return p.getInt(SC_SPEED_KEY, def);
+    }
+
+    static int commentKey(SharedPreferences p) {
+        if (sideKeysOnly()) return COMMENT_KEY_LEFT;
+        return p.getInt(SC_COMMENT_KEY, COMMENT_KEY_COMBO);
+    }
+
     static final String POS_Y = "pos_y";
 
     static final int DEF_DISTANCE = 26;

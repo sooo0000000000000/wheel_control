@@ -174,7 +174,20 @@ public class SwipeService extends AccessibilityService
 
     /** 가운데 버튼 한 번으로 2배속 켜기/끄기 옵션 */
     private boolean centerSpeed() {
-        return speedFeature() && prefs.getBoolean(Prefs.SC_CENTER_SPEED, Prefs.DEF_SC_CENTER_SPEED);
+        return speedFeature() && Prefs.speedKey(prefs) == Prefs.SPEED_KEY_CENTER;
+    }
+
+    /** 가운데 버튼을 단축키에 쓰는지(안 쓰면 가운데 버튼은 원래 기능 그대로) */
+    private boolean centerUsed() {
+        return (speedFeature() && Prefs.speedKey(prefs) != Prefs.SPEED_KEY_RIGHT)
+                || (commentOn() && Prefs.commentKey(prefs) == Prefs.COMMENT_KEY_COMBO);
+    }
+
+    /** 가운데 다음에 온 좌/우 버튼을 조합으로 볼지 (dx > 0: 왼쪽 버튼) */
+    private boolean comboSide(float dx) {
+        if (!comboArmed()) return false;
+        return dx > 0 ? commentOn() && Prefs.commentKey(prefs) == Prefs.COMMENT_KEY_COMBO
+                : speedFeature() && Prefs.speedKey(prefs) != Prefs.SPEED_KEY_RIGHT;
     }
 
     /** 2배속 기능 사용 여부 */
@@ -217,6 +230,11 @@ public class SwipeService extends AccessibilityService
 
     private void runShortcut(int action) {
         if (action == SC_SPEED_ACTION) {
+            if (!speedOn) {
+                // 댓글 창이 열려 있을 때 누르면 댓글을 건드리게 되므로 2배속을 켜지 않는다
+                android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+                if (root != null && commentsOpen(root)) return;
+            }
             toggleSpeed();
         } else if (action == SC_COMMENT_ACTION) {
             if (speedOn) {
@@ -233,11 +251,21 @@ public class SwipeService extends AccessibilityService
     @Override
     protected boolean onKeyEvent(android.view.KeyEvent e) {
         int k = e.getKeyCode();
+        if (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+            // 기기에 따라(예: Boox 이북리더기) 리모컨 좌/우 버튼이 터치가 아니라 방향키로 들어온다
+            if (prefs == null || !isRemoteDevice(e.getDevice())) return false;
+            final float dx = k == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? 1 : -1;   // 터치 신호와 같은 부호
+            if (!comboSide(dx) && !sideShortcutOn(dx)) return false;
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                handler.post(() -> sideButton(dx));
+            }
+            return true;
+        }
         if (k != android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && k != android.view.KeyEvent.KEYCODE_HEADSETHOOK
                 && k != android.view.KeyEvent.KEYCODE_MEDIA_PLAY && k != android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) {
             return false;
         }
-        if (prefs == null || !isRemoteDevice(e.getDevice()) || !shortcutActive()) return false;   // 이어폰 버튼 등은 그대로
+        if (prefs == null || !isRemoteDevice(e.getDevice()) || !shortcutActive() || !centerUsed()) return false;   // 이어폰 버튼 등은 그대로
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
             handler.post(this::onCenterPressed);
         }
@@ -262,6 +290,38 @@ public class SwipeService extends AccessibilityService
     private void comboRight() {
         if (centerSpeed()) return;                // 가운데에서 이미 2배속을 바꿈
         runShortcut(SC_SPEED_ACTION);
+    }
+
+    /**
+     * 왼쪽/오른쪽 버튼 하나로: 왼쪽 = 댓글 열기/닫기, 오른쪽 = 2배속 켜기/끄기.
+     * 가운데 버튼은 '키' 신호라서 기기에 따라(예: Boox 이북리더기) 접근성 앱에 아예 전달되지 않는다.
+     * 좌/우 버튼은 위/아래 버튼과 같은 '터치' 신호라 어느 기기에서나 받을 수 있다.
+     * (왼쪽 버튼은 손가락을 오른쪽으로 끄는 신호(dx > 0), 오른쪽 버튼은 반대)
+     */
+    private boolean sideShortcutOn(float dx) {
+        return shortcutActive() && (dx > 0
+                ? commentOn() && Prefs.commentKey(prefs) == Prefs.COMMENT_KEY_LEFT
+                : speedFeature() && Prefs.speedKey(prefs) == Prefs.SPEED_KEY_RIGHT);
+    }
+
+    /** 좌/우 버튼 처리(가운데 → 좌/우 조합 포함). 처리했으면 true */
+    private boolean sideButton(float dx) {
+        if (comboSide(dx)) {
+            disarmCombo(false);
+            if (dx > 0) runShortcut(SC_COMMENT_ACTION);
+            else comboRight();
+            return true;
+        }
+        if (!sideShortcutOn(dx)) return false;
+        disarmCombo(true);
+        runShortcut(dx > 0 ? SC_COMMENT_ACTION : SC_SPEED_ACTION);
+        return true;
+    }
+
+    private boolean sideShortcut(float dx) {
+        if (!sideShortcutOn(dx)) return false;
+        runShortcut(dx > 0 ? SC_COMMENT_ACTION : SC_SPEED_ACTION);
+        return true;
     }
 
     private static boolean isRemoteDevice(InputDevice d) {
@@ -291,8 +351,12 @@ public class SwipeService extends AccessibilityService
             speedX = Math.max(speedX, media.left + 3f);
             speedY = media.exactCenterY();
         }
+        if (catchL != null) {
+            // Android 13 이하(투명 창 방식): 투명 창이 비워 둔 통로를 누른다. 투명 창은 그대로 두어야
+            // 2배속 중에 누른 리모컨 버튼도 앱이 아니라 이 앱이 받는다.
+            speedX = laneX();
+        }
         speedOn = true;
-        if (catchL != null) setCatching(false);   // Android 13 이하: 투명 창이 이 누르기를 가로채지 않게
         holdSpeed(null);
     }
 
@@ -758,7 +822,7 @@ public class SwipeService extends AccessibilityService
         float dx = l[0] - f[0], dy = l[1] - f[1];
         if (Math.abs(dx) < dp(3) || Math.abs(dy) > 1.5f) return;
         sideFired = true;
-        if (comboArmed() && (dx < 0 ? speedFeature() : commentOn())) {
+        if (comboSide(dx)) {
             // 가운데 → 왼쪽: 댓글 / 가운데 → 오른쪽: 2배속 (왼쪽 버튼은 손가락을 오른쪽으로 끄는 신호)
             disarmCombo(false);
             // 가운데 버튼 한 번에 이미 그 기능을 실행했으면 이어진 좌/우는 무시
@@ -767,6 +831,7 @@ public class SwipeService extends AccessibilityService
             return;
         }
         disarmCombo(true);
+        if (sideShortcut(dx)) return;
         final float x0 = f[0], y0 = f[1];
         final boolean toRight = dx > 0;
         if (speedOn) {
@@ -874,13 +939,19 @@ public class SwipeService extends AccessibilityService
 
         boolean isTap = stepsRaw.isEmpty() && Math.abs(dx) < dp(4) && Math.abs(dy) < dp(4);
         boolean isSide = Math.abs(dx) >= dp(4) && Math.abs(dy) < Math.abs(dx) * 1.5f;
-        if (comboArmed() && isSide && (dx < 0 ? speedFeature() : commentOn())) {
+        if (isSide && comboSide(dx)) {
             // 가운데 → 왼쪽: 댓글 / 가운데 → 오른쪽: 2배속
             // (왼쪽 버튼은 손가락을 오른쪽으로 끄는 신호(dx > 0), 오른쪽 버튼은 반대)
             disarmCombo(false);
             remotePoints.clear();
             if (dx > 0) runShortcut(SC_COMMENT_ACTION);
             else comboRight();
+            return;
+        }
+        if (isSide && sideShortcutOn(dx)) {
+            disarmCombo(true);
+            remotePoints.clear();
+            sideShortcut(dx);
             return;
         }
         if (isTap && shortcutActive()
