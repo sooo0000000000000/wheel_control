@@ -49,12 +49,64 @@ final class UpdateChecker {
         String version, notes, apkUrl, pageUrl;
     }
 
+    /** GitHub API → 안 되면 github.com 페이지 주소로 다시 확인(광고 차단 앱 등이 api 주소만 막는 경우) */
     private static Release fetch() {
+        Release r = fetchApi();
+        return r != null ? r : fetchWeb();
+    }
+
+    private static Release fetchWeb() {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(RELEASES_PAGE).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent", "EasySwipe-App");
+            String loc = c.getHeaderField("Location");      // .../releases/tag/v3.8
+            if (loc == null || !loc.contains("/tag/")) return null;
+            String tag = loc.substring(loc.lastIndexOf('/') + 1);
+            Release r = new Release();
+            r.version = tag.replaceFirst("^[vV]", "");
+            r.pageUrl = loc;
+            r.apkUrl = "https://github.com/" + REPO + "/releases/download/" + tag + "/EasySwipe-" + tag + ".apk";
+            r.notes = readText("https://raw.githubusercontent.com/" + REPO + "/main/release-notes/" + tag + ".md");
+            return r.version.isEmpty() ? null : r;
+        } catch (Exception e) {
+            android.util.Log.w("EasySwipeUpd", "web failed: " + e);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static String readText(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent", "EasySwipe-App");
+            if (c.getResponseCode() != 200) return "";
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line).append('\n');
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static Release fetchApi() {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(API).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(8000);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
             c.setRequestProperty("Accept", "application/vnd.github+json");
             c.setRequestProperty("User-Agent", "EasySwipe-App");
             if (c.getResponseCode() != 200) return null;
@@ -80,6 +132,7 @@ final class UpdateChecker {
             }
             return r.version.isEmpty() ? null : r;
         } catch (Exception e) {
+            android.util.Log.w("EasySwipeUpd", "fetch failed: " + e);
             return null;
         } finally {
             if (c != null) c.disconnect();
