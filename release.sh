@@ -35,5 +35,9 @@ ID="$(echo "$REL" | grep -o '"id": *[0-9]*' | head -1 | grep -o '[0-9]*')"
 
 curl -s "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
   --data-binary @"$APK" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$APK" > /dev/null
+# 이름이 고정된 사본도 올린다 → 항상 최신 버전을 받는 고정 링크:
+#   https://github.com/$REPO/releases/latest/download/EasySwipe.apk
+curl -s "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
+  --data-binary @"$APK" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=EasySwipe.apk" > /dev/null
 rm -f "$APK"
 echo "배포 완료: https://github.com/$REPO/releases/tag/$TAG"
