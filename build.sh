@@ -33,7 +33,7 @@ sed 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<ma
     "$SRC/AndroidManifest.xml" > "$W/AndroidManifest.xml"
 "$BT/aapt2.exe" link -I "$JAR" --manifest "$W/AndroidManifest.xml" \
     --min-sdk-version 26 --target-sdk-version 35 \
-    --version-code 21 --version-name 3.8 \
+    --version-code 22 --version-name 3.9 \
     --java "$W/gen" -o "$W/base.apk" "$W/res.zip"
 
 # 3) 자바 컴파일
