@@ -134,7 +134,7 @@ public class SwipeService extends AccessibilityService
 
     /** 가상버튼: 켜져 있고 지금 앱에 적용할 때만 화면에 띄운다 */
     private void applyOverlayVisibility() {
-        boolean want = prefs.getBoolean(Prefs.VISIBLE, true);
+        boolean want = prefs.getBoolean(Prefs.VISIBLE, false);
         if (want) showOverlay(); else removeOverlay();
     }
 

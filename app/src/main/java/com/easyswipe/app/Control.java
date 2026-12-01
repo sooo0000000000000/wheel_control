@@ -11,7 +11,7 @@ final class Control {
 
     /** 실제로 버튼이 화면에 떠 있는 상태인지. */
     static boolean isShowing(Context c) {
-        return SwipeService.isRunning() && Prefs.get(c).getBoolean(Prefs.VISIBLE, true);
+        return SwipeService.isRunning() && Prefs.get(c).getBoolean(Prefs.VISIBLE, false);
     }
 
     static void start(Context c) {

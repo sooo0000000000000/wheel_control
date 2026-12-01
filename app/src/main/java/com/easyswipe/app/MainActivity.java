@@ -796,7 +796,7 @@ public class MainActivity extends Activity {
                 .setMessage("색상·거리·리모컨·휠 설정이 모두 처음 값으로 돌아가요.")
                 .setNegativeButton("취소", null)
                 .setPositiveButton("되돌리기", (d, w) -> {
-                    boolean visible = prefs.getBoolean(Prefs.VISIBLE, true);
+                    boolean visible = prefs.getBoolean(Prefs.VISIBLE, false);
                     prefs.edit().clear().putBoolean(Prefs.VISIBLE, visible).apply();
                     SwipeWidget.updateAll(this);
                     Toast.makeText(this, "기본값으로 되돌렸어요", Toast.LENGTH_SHORT).show();

@@ -26,10 +26,10 @@ TOKEN="$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | se
 [ -n "$TOKEN" ] || { echo "GitHub 로그인 정보를 찾지 못했어요"; exit 1; }
 H=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json")
 
-BODY="$(python -c 'import json,sys;print(json.dumps(open(sys.argv[1],encoding="utf-8").read()))' "$NOTES" 2>/dev/null \
-      || node -e 'console.log(JSON.stringify(require("fs").readFileSync(process.argv[1],"utf8")))' "$NOTES")"
-REL="$(curl -s "${H[@]}" -X POST "https://api.github.com/repos/$REPO/releases" \
-  -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"main\",\"name\":\"쉬운 스와이프 $VER\",\"body\":$BODY}")"
+# 요청 내용(JSON)은 파일로 만들어 보낸다: 한글이 명령줄을 거치면 깨져서 GitHub가 읽지 못한다(v3.9 배포 때 실패)
+python -c 'import json,sys;open(sys.argv[3],"w",encoding="utf-8").write(json.dumps({"tag_name":sys.argv[2],"target_commitish":"main","name":"쉬운 스와이프 "+sys.argv[2][1:],"body":open(sys.argv[1],encoding="utf-8").read()}))' "$NOTES" "$TAG" rel.json
+REL="$(curl -s "${H[@]}" -X POST "https://api.github.com/repos/$REPO/releases" --data-binary @rel.json)"
+rm -f rel.json
 ID="$(echo "$REL" | grep -o '"id": *[0-9]*' | head -1 | grep -o '[0-9]*')"
 [ -n "$ID" ] || { echo "릴리스를 만들지 못했어요: $REL"; exit 1; }
 

@@ -108,7 +108,13 @@ final class Prefs {
     private Prefs() {}
 
     static SharedPreferences get(Context c) {
-        return c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+        SharedPreferences p = c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+        if (!p.contains(VISIBLE)) {
+            // 화면 위 가상버튼: 새로 설치하면 기본은 숨김.
+            // 이미 쓰던 사용자(저장된 설정이 있음)는 예전 기본값(보임)을 그대로 이어받는다.
+            p.edit().putBoolean(VISIBLE, !p.getAll().isEmpty()).apply();
+        }
+        return p;
     }
 
     static int color(Context c) {
