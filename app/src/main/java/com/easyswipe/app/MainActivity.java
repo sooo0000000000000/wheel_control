@@ -237,6 +237,7 @@ public class MainActivity extends Activity {
         SwipeWidget.updateAll(this);
         refresh();
         maybeOfferCalibration();
+        AppUpdater.resumeIfPending(this);                       // '출처 허용'을 켜고 돌아왔으면 업데이트를 이어서
         if (!settingsMode) UpdateChecker.check(this, false);   // 하루 한 번 새 버전 확인
     }
 

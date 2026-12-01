@@ -20,7 +20,7 @@ import java.net.URL;
 /**
  * GitHub 릴리스로 새 버전을 알려 준다.
  * - 최신 릴리스(태그 예: v3.8)의 버전이 지금 앱보다 높으면, 릴리스 설명(주요 업데이트 내용)과 함께 창을 띄운다.
- * - [내려받기]를 누르면 릴리스에 올린 APK 파일을 브라우저로 내려받는다(설치는 사용자가 직접).
+ * - [업데이트]를 누르면 앱이 APK를 직접 받아 설치한다(AppUpdater). 받지 못하면 브라우저로 받게 안내한다.
  * - 자동 확인은 하루에 한 번만 한다. 설정 화면의 '업데이트 확인'으로 언제든 직접 확인할 수 있다.
  */
 final class UpdateChecker {
@@ -155,14 +155,13 @@ final class UpdateChecker {
                 .setTitle("새 버전 " + r.version + "이 나왔어요")
                 .setMessage((notes.isEmpty() ? "" : notes + "\n\n")
                         + "지금 버전: " + cur + "\n"
-                        + "내려받은 파일을 열어 설치하면 설정은 그대로 유지돼요.")
+                        + "[업데이트]를 누르면 앱이 새 버전을 받아 바로 설치해요. 설정은 그대로 유지돼요.")
                 .setNegativeButton("나중에", null)
-                .setPositiveButton("내려받기", (d, w) -> {
-                    String url = r.apkUrl != null && !r.apkUrl.isEmpty() ? r.apkUrl : r.pageUrl;
-                    try {
-                        a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                    } catch (Exception e) {
-                        Toast.makeText(a, "브라우저를 열지 못했어요.", Toast.LENGTH_SHORT).show();
+                .setPositiveButton("업데이트", (d, w) -> {
+                    if (r.apkUrl != null && !r.apkUrl.isEmpty()) {
+                        AppUpdater.start(a, r.apkUrl, r.version, r.pageUrl);
+                    } else {
+                        AppUpdater.openBrowser(a, r.pageUrl);
                     }
                 })
                 .show();

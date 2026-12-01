@@ -3,6 +3,10 @@
 
     <!-- GitHub 릴리스에서 새 버전을 확인하기 위해 필요 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 새 버전을 앱이 직접 내려받아 설치(업데이트)하기 위해 필요 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 안드로이드 12+: 두 번째 업데이트부터 확인 없이 설치 -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:allowBackup="true"
@@ -39,6 +43,15 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- 업데이트 설치 결과 / 업데이트 완료 알림 -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".SwipeWidget"
