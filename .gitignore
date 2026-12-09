@@ -8,3 +8,6 @@ local.properties
 keystore.properties
 # 빌드 결과물은 GitHub 릴리스에만 올림
 *.apk
+*.aab
+# 제조사 전달용 인수인계 문서는 저장소에 올리지 않음
+HANDOVER.md

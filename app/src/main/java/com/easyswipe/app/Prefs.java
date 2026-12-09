@@ -70,6 +70,24 @@ final class Prefs {
 
     static final String POS_Y = "pos_y";
 
+    // 리모컨의 밝기·볼륨 버튼으로 위/아래 스와이프
+    static final String KEY_BRIGHTNESS = "key_brightness";
+    static final boolean DEF_KEY_BRIGHTNESS = false;
+    static final String KEY_VOLUME = "key_volume";
+    static final boolean DEF_KEY_VOLUME = false;
+    /** 리모컨 상하 버튼으로 위/아래 넘기기 */
+    static final String KEY_UPDOWN = "key_updown";
+    static final boolean DEF_KEY_UPDOWN = true;
+
+    // 화면 위 가상버튼의 좌우(◀ ▶) 버튼
+    static final String SIDE_BUTTONS = "side_buttons";
+    static final boolean DEF_SIDE_BUTTONS = false;
+    static final String SIDE_DISTANCE = "side_distance";      // 화면 너비 대비 좌우 스와이프 거리(%)
+    static final int DEF_SIDE_DISTANCE = 60;
+
+    // 앱 언어: "" = 시스템 설정 따르기, 그 밖에는 언어 태그(ko, en, ja, zh-TW, zh-CN)
+    static final String LANG = "lang";
+
     static final int DEF_DISTANCE = 26;
     static final int DEF_DURATION = 180;
     static final int DEF_SIZE = 43;

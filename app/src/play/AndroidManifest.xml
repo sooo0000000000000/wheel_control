@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play 스토어 배포판: 앱 자체 업데이트(GitHub에서 APK 받아 설치)에 쓰던 권한·구성요소를 뺀다.
+     Play 정책상 Play에서 받은 앱은 Play 밖에서 스스로 업데이트하면 안 된다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+
+    <application>
+        <provider android:name=".LogProvider" android:authorities="${applicationId}.logs" tools:replace="android:authorities" />
+        <receiver android:name=".UpdateReceiver" tools:node="remove" />
+        <!-- 테스트용 목록 화면은 다른 앱에서 열 수 없게 -->
+        <activity android:name=".TestListActivity" android:exported="false" tools:replace="android:exported" />
+    </application>
+</manifest>

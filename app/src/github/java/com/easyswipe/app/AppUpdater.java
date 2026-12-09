@@ -39,11 +39,10 @@ final class AppUpdater {
             // 처음 한 번: 설치 중에 허용 화면으로 가면 안드로이드가 설치를 취소하므로, 먼저 허용을 받는다
             pending = new String[]{apkUrl, version, pageUrl};
             new AlertDialog.Builder(a)
-                    .setTitle("처음 한 번만 허용해 주세요")
-                    .setMessage("앱이 직접 업데이트를 설치하려면 '권한 허용'을 켜야 해요.\n"
-                            + "켜고 뒤로 돌아오면 업데이트를 바로 이어서 해요.")
-                    .setNegativeButton("취소", (d, w) -> pending = null)
-                    .setPositiveButton("설정 열기", (d, w) -> {
+                    .setTitle(a.getString(R.string.perm_title))
+                    .setMessage(a.getString(R.string.perm_msg))
+                    .setNegativeButton(a.getString(R.string.cancel), (d, w) -> pending = null)
+                    .setPositiveButton(a.getString(R.string.open_settings), (d, w) -> {
                         try {
                             a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:" + a.getPackageName())));
@@ -76,15 +75,15 @@ final class AppUpdater {
         ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         TextView msg = new TextView(a);
-        msg.setText("새 버전을 내려받는 중이에요…");
+        msg.setText(a.getString(R.string.downloading));
         box.addView(msg);
         box.addView(bar);
         final boolean[] cancelled = {false};
         AlertDialog dlg = new AlertDialog.Builder(a)
-                .setTitle("업데이트 " + version)
+                .setTitle(a.getString(R.string.update_title_fmt, version))
                 .setView(box)
                 .setCancelable(false)
-                .setNegativeButton("취소", (d, w) -> cancelled[0] = true)
+                .setNegativeButton(a.getString(R.string.cancel), (d, w) -> cancelled[0] = true)
                 .show();
 
         new Thread(() -> {
@@ -158,7 +157,7 @@ final class AppUpdater {
             main.post(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 if (error == null) {
-                    msg.setText("설치하고 있어요. 끝나면 앱이 닫힐 수 있어요. 다시 열어 주세요.");
+                    msg.setText(a.getString(R.string.installing));
                     bar.setProgress(100);
                     android.widget.Button cancel = dlg.getButton(AlertDialog.BUTTON_NEGATIVE);
                     if (cancel != null) cancel.setVisibility(android.view.View.GONE);   // 이제는 취소할 수 없음
@@ -168,10 +167,10 @@ final class AppUpdater {
                 try { dlg.dismiss(); } catch (Exception ignored) { }
                 if (error.isEmpty()) return;                 // 취소
                 new AlertDialog.Builder(a)
-                        .setTitle("업데이트를 받지 못했어요")
-                        .setMessage("인터넷 연결이나 광고 차단 앱을 확인해 주세요.\n브라우저로 직접 내려받을 수도 있어요.")
-                        .setNegativeButton("닫기", null)
-                        .setPositiveButton("브라우저로 받기", (d, w) -> openBrowser(a, apkUrl != null ? apkUrl : pageUrl))
+                        .setTitle(a.getString(R.string.dl_fail_title))
+                        .setMessage(a.getString(R.string.dl_fail_msg))
+                        .setNegativeButton(a.getString(R.string.close), null)
+                        .setPositiveButton(a.getString(R.string.dl_browser), (d, w) -> openBrowser(a, apkUrl != null ? apkUrl : pageUrl))
                         .show();
             });
         }).start();

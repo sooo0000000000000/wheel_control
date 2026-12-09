@@ -24,6 +24,8 @@ import java.net.URL;
  * - 자동 확인은 하루에 한 번만 한다. 설정 화면의 '업데이트 확인'으로 언제든 직접 확인할 수 있다.
  */
 final class UpdateChecker {
+    /** GitHub 배포판: 앱이 직접 새 버전을 확인·설치한다 (Play 배포판은 src/play의 빈 구현) */
+    static final boolean ENABLED = true;
     static final String REPO = "sooo0000000000000/wheel_control";
     static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases/latest";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
@@ -143,21 +145,21 @@ final class UpdateChecker {
         if (a.isFinishing() || a.isDestroyed()) return;
         String cur = currentVersion(a);
         if (r == null) {
-            if (manual) Toast.makeText(a, "업데이트를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.", Toast.LENGTH_LONG).show();
+            if (manual) Toast.makeText(a, a.getString(R.string.upd_check_fail), Toast.LENGTH_LONG).show();
             return;
         }
         if (compare(r.version, cur) <= 0) {
-            if (manual) Toast.makeText(a, "최신 버전(" + cur + ")을 쓰고 있어요.", Toast.LENGTH_SHORT).show();
+            if (manual) Toast.makeText(a, a.getString(R.string.upd_latest, cur), Toast.LENGTH_SHORT).show();
             return;
         }
         String notes = plain(r.notes);
         new AlertDialog.Builder(a)
-                .setTitle("새 버전 " + r.version + "이 나왔어요")
+                .setTitle(a.getString(R.string.upd_new_title, r.version))
                 .setMessage((notes.isEmpty() ? "" : notes + "\n\n")
-                        + "지금 버전: " + cur + "\n"
-                        + "[업데이트]를 누르면 앱이 새 버전을 받아 바로 설치해요. 설정은 그대로 유지돼요.")
-                .setNegativeButton("나중에", null)
-                .setPositiveButton("업데이트", (d, w) -> {
+                        + a.getString(R.string.upd_cur, cur) + "\n"
+                        + a.getString(R.string.upd_desc))
+                .setNegativeButton(a.getString(R.string.later), null)
+                .setPositiveButton(a.getString(R.string.update), (d, w) -> {
                     if (r.apkUrl != null && !r.apkUrl.isEmpty()) {
                         AppUpdater.start(a, r.apkUrl, r.version, r.pageUrl);
                     } else {

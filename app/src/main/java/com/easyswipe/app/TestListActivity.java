@@ -20,11 +20,16 @@ public class TestListActivity extends Activity {
     private Calibrator calibrator;
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         String[] items = new String[1000];
-        for (int i = 0; i < items.length; i++) items[i] = "테스트 항목 " + (i + 1);
+        for (int i = 0; i < items.length; i++) items[i] = getString(R.string.test_item, i + 1);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -44,8 +49,7 @@ public class TestListActivity extends Activity {
         TextView header = new TextView(this);
         header.setPadding(pad, pad, pad, pad);
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        header.setText("화면 위 ▲ ▼ 버튼이나 리모컨으로 이 목록이 위아래로 움직이는지 확인해 보세요. "
-                + "번호를 보면 한 번에 얼마나 넘어가는지 알 수 있어요.");
+        header.setText(getString(R.string.test_header));
         list.addHeaderView(header, null, false);
         list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, items));
         list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
@@ -80,18 +84,18 @@ public class TestListActivity extends Activity {
     private void startCalibration() {
         if (calibrator != null) calibrator.cancel();
         banner.setVisibility(View.VISIBLE);
-        banner.setText("이 기기에 맞게 자동 조정하고 있어요.\n끝날 때까지 화면을 건드리지 마세요. (약 1분)");
+        banner.setText(getString(R.string.cal_running));
         list.setSelection(150);
         calibrator = new Calibrator(list, Prefs.get(this), new Calibrator.Listener() {
             @Override public void onProgress(String text) {
-                banner.setText("자동 조정 중 · 화면을 건드리지 마세요\n" + text);
+                banner.setText(getString(R.string.cal_progress, text));
             }
             @Override public void onDone(String summary) {
-                banner.setText("자동 조정 완료\n" + summary);
+                banner.setText(getString(R.string.cal_done, summary));
                 calibrator = null;
             }
             @Override public void onFail(String reason) {
-                banner.setText("자동 조정을 하지 못했어요\n" + reason);
+                banner.setText(getString(R.string.cal_failed, reason));
                 calibrator = null;
             }
         });

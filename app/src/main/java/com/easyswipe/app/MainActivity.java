@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private final List<Button> remoteButtons = new ArrayList<>();
 
     // 탭
-    private static final String[] TAB_NAMES = {"리모컨 버튼", "리모컨 휠", "화면 위 가상버튼"};
+    private static final int[] TAB_NAMES = {R.string.tabs_remote, R.string.tabs_wheel, R.string.tabs_buttons};   // 탭에 들어갈 짧은 이름
     private final TextView[] tabLabels = new TextView[3];
     private final LinearLayout[] tabPages = new LinearLayout[3];
     private ScrollView scroll;
@@ -82,9 +82,24 @@ public class MainActivity extends Activity {
 
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (sp, key) -> refresh();
 
+    /** 이 화면을 만들 때의 앱 언어(설정에서 바꾸고 돌아오면 다시 그린다) */
+    private String langAtCreate;
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    /** 고른 언어로 된 글자 */
+    private String str(int id, Object... args) {
+        return args.length == 0 ? getString(id) : getString(id, args);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DebugLog.init(this);
+        langAtCreate = Lang.code(this);
         prefs = Prefs.get(this);
         tfReg = font(R.font.suit_regular, Typeface.DEFAULT);
         tfMed = font(R.font.suit_medium, tfReg);
@@ -116,21 +131,25 @@ public class MainActivity extends Activity {
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.setPadding(dp(20), dp(14), dp(16), dp(14));
         LinearLayout titleCol = vbox();
-        TextView title = text("쉬운 스와이프", 24, INK, tfXBold);
+        TextView title = text(str(R.string.app_name), 22, INK, tfXBold);
+        title.setSingleLine(true);
         titleCol.addView(title);
         headerStatus = text("", 13, INK, tfBold);
         headerStatus.setPadding(0, dp(2), 0, 0);
         titleCol.addView(headerStatus);
         titleRow.addView(titleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button testTop = secondaryButton("테스트해 보기");
+        Button testTop = secondaryButton(str(R.string.test_try));
         testTop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         testTop.setMinHeight(dp(40));
         testTop.setMinimumHeight(dp(40));
-        testTop.setPadding(dp(16), 0, dp(16), 0);
-        testTop.setContentDescription("테스트해 보기, 긴 목록 열기");
+        testTop.setPadding(dp(14), 0, dp(14), 0);
+        testTop.setContentDescription(str(R.string.cd_test));
         testTop.setOnClickListener(v -> startActivity(new Intent(this, TestListActivity.class)));
-        titleRow.addView(testTop, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+        // 앱 이름과 버튼 사이에 여백을 둬서 답답하지 않게
+        LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
+        testLp.setMarginStart(dp(16));
+        titleRow.addView(testTop, testLp);
         // 톱니바퀴: 앱 전체에 적용되는 설정(자동 조정, 설정 관리)
         android.widget.ImageButton gear = new android.widget.ImageButton(this);
         gear.setImageResource(R.drawable.ic_settings);
@@ -138,11 +157,11 @@ public class MainActivity extends Activity {
         gear.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         gear.setPadding(dp(8), dp(8), dp(8), dp(8));
         gear.setBackground(pressable(outline(PAPER, 999), outline(PRESSED, 999)));
-        gear.setContentDescription("설정");
+        gear.setContentDescription(str(R.string.settings));
         gear.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)
                 .putExtra(EXTRA_SETTINGS, true)));
         LinearLayout.LayoutParams gearLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        gearLp.setMarginStart(dp(8));
+        gearLp.setMarginStart(dp(10));
         titleRow.addView(gear, gearLp);
         top.addView(titleRow);
 
@@ -153,11 +172,11 @@ public class MainActivity extends Activity {
         tabs.setBackground(bottomLine());
         for (int i = 0; i < 3; i++) {
             final int idx = i;
-            TextView label = text(TAB_NAMES[i], 13, INK, tfBold);
+            TextView label = text(str(TAB_NAMES[i]), 13, INK, tfBold);
             label.setGravity(Gravity.CENTER);
             label.setSingleLine(true);
             label.setClickable(true);
-            label.setContentDescription(TAB_NAMES[i] + " 탭");
+            label.setContentDescription(str(R.string.cd_tab, str(TAB_NAMES[i])));
             label.setOnClickListener(v -> selectTab(idx));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
@@ -206,11 +225,11 @@ public class MainActivity extends Activity {
         TextView back = text("‹", 30, INK, tfBold);
         back.setGravity(Gravity.CENTER);
         back.setClickable(true);
-        back.setContentDescription("뒤로");
+        back.setContentDescription(str(R.string.back));
         back.setBackground(pressable(round(BG, 999), round(PRESSED, 999)));
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        TextView title = text("설정", 24, INK, tfXBold);
+        TextView title = text(str(R.string.settings), 24, INK, tfXBold);
         title.setPadding(dp(6), 0, 0, 0);
         top.addView(title);
         screen.addView(top, fullWidth());
@@ -220,12 +239,10 @@ public class MainActivity extends Activity {
         root.setPadding(dp(16), dp(16), dp(16), dp(32));
         scroll.addView(root);
         screen.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        TextView note = text("리모컨 버튼·휠·화면 위 가상버튼에 함께 적용돼요.", 14, INK2, false);
-        note.setPadding(dp(4), 0, 0, dp(12));
-        root.addView(note);
 
         LinearLayout cal = card(root);
         buildCalibrateSection(cal);
+        buildLangCard(root);
         buildEtcCard(root);
         setContentView(screen);
     }
@@ -233,6 +250,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!Lang.code(this).equals(langAtCreate)) {   // 설정에서 언어를 바꾸고 돌아옴
+            recreate();
+            return;
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener);
         SwipeWidget.updateAll(this);
         refresh();
@@ -254,13 +275,10 @@ public class MainActivity extends Activity {
         prefs.edit().putBoolean(CALIB_OFFERED, true).apply();
         if (existingUser) return;
         new AlertDialog.Builder(this)
-                .setTitle("이 기기에 맞게 자동 조정할까요?")
-                .setMessage("기기마다 같은 설정이어도 넘어가는 양이 달라요. 앱이 직접 스와이프해 보고 "
-                        + "리모컨 버튼·휠·화면 위 가상버튼의 거리를 맞춰요.\n\n"
-                        + "약 1분 걸리고, 그동안 화면을 건드리지 않으면 돼요. "
-                        + "나중에 톱니바퀴(설정)에서 언제든 다시 할 수 있어요.")
-                .setNegativeButton("나중에", null)
-                .setPositiveButton("자동 조정 시작", (d, w) -> startActivity(
+                .setTitle(str(R.string.calib_offer_title))
+                .setMessage(str(R.string.calib_offer_msg))
+                .setNegativeButton(str(R.string.later), null)
+                .setPositiveButton(str(R.string.calib_start), (d, w) -> startActivity(
                         new Intent(this, TestListActivity.class).putExtra("calibrate", true)))
                 .setCancelable(false)
                 .show();
@@ -295,12 +313,12 @@ public class MainActivity extends Activity {
         // 처음 설정 체크리스트 (서비스가 꺼져 있을 때만)
         setupBox = vbox();
         setupBox.setPadding(0, dp(12), 0, 0);
-        setupBox.addView(step("1", "접근성에서 '쉬운 스와이프' 켜기",
-                "설정 → 설치된 앱 → 쉬운 스와이프 → 켜기",
-                "접근성 설정 열기", v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        setupBox.addView(step("2", "켜기가 회색으로 막혀 있다면",
-                "앱 정보 → 오른쪽 위 ⋮ → '제한된 설정 허용' 후 1번을 다시 해 주세요",
-                "앱 정보 열기", v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        setupBox.addView(step("1", str(R.string.setup1_title),
+                str(R.string.setup1_desc),
+                str(R.string.open_a11y), v -> openA11ySettings()));
+        setupBox.addView(step("2", str(R.string.setup2_title),
+                str(R.string.setup2_desc),
+                str(R.string.open_app_info), v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName())))));
         statusCard.addView(setupBox);
     }
@@ -356,28 +374,33 @@ public class MainActivity extends Activity {
 
     private void buildButtonCard(LinearLayout root) {
         LinearLayout card = card(root);
-        cardTitle(card, "화면 위 가상버튼 ▲▼", "화면 위에 떠 있는 버튼을 누르면 위아래로 스크롤해요. 버튼은 끌어서 옮길 수 있어요.");
+        cardTitle(card, str(R.string.btn_card_title), str(R.string.btn_card_desc));
         primaryBtn = onOffButton(card);
         primaryBtn.setOnClickListener(v -> {
             if (Control.isShowing(this)) Control.stop(this); else Control.start(this);
             refresh();
         });
-        hint(card, "홈 화면 빈 곳을 길게 누르고 '위젯 → 쉬운 스와이프'를 추가하면 홈 화면에서도 한 번에 켜고 끌 수 있어요");
+        hint(card, str(R.string.widget_hint));
         card = dimBody(card, () -> Control.isShowing(this));
 
-        subhead(card, "기본 설정");
-        slider(card, "한 번에 스크롤할 거리", Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, "%",
-                "버튼을 한 번 누를 때 화면 높이의 몇 %만큼 넘길지");
-        label(card, "버튼 색상");
+        subhead(card, str(R.string.basic_settings));
+        slider(card, str(R.string.scroll_distance), Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, "%",
+                str(R.string.btn_distance_hint));
+        toggle(card, str(R.string.side_buttons), Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS,
+                str(R.string.side_buttons_hint));
+        LinearLayout side = dimBody(card, () -> prefs.getBoolean(Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS));
+        slider(side, str(R.string.side_distance), Prefs.SIDE_DISTANCE, Prefs.DEF_SIDE_DISTANCE, 20, 90, "%",
+                str(R.string.side_distance_hint));
+        label(card, str(R.string.btn_color));
         buildPalette(card);
-        slider(card, "버튼 크기", Prefs.SIZE, Prefs.DEF_SIZE, 36, 96, "dp", null);
+        slider(card, str(R.string.btn_size), Prefs.SIZE, Prefs.DEF_SIZE, 36, 96, "dp", null);
         transparencySlider(card);
 
-        LinearLayout adv = collapsible(card, "고급 설정");
-        slider(adv, "스와이프 시간", Prefs.DURATION, Prefs.DEF_DURATION, 50, 1000, "ms",
-                "짧을수록 손가락을 빨리 튕긴 것처럼 관성으로 더 멀리 넘어가요");
+        LinearLayout adv = collapsible(card, str(R.string.advanced));
+        slider(adv, str(R.string.swipe_time), Prefs.DURATION, Prefs.DEF_DURATION, 50, 1000, "ms",
+                str(R.string.swipe_time_hint));
         buildHexInput(adv);
-        swipePosition(adv, "화면 위 가상버튼과 리모컨 위/아래 버튼이 이 위치를 중심으로 스와이프해요");
+        swipePosition(adv, str(R.string.pos_hint_btn));
 
     }
 
@@ -389,7 +412,7 @@ public class MainActivity extends Activity {
             final int color = PALETTE[i];
             View sw = new View(this);
             sw.setTag(color);
-            sw.setContentDescription("버튼 색상 " + String.format("%06X", color & 0xFFFFFF));
+            sw.setContentDescription(str(R.string.cd_color, String.format("%06X", color & 0xFFFFFF)));
             sw.setOnClickListener(v -> setColor(color));
             android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
             cell.addView(sw, new android.widget.FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
@@ -400,7 +423,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildHexInput(LinearLayout parent) {
-        label(parent, "버튼 색상 직접 입력");
+        label(parent, str(R.string.color_hex));
         LinearLayout row = hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(text("#", 17, INK, tfBold));
@@ -419,11 +442,11 @@ public class MainActivity extends Activity {
         hlp.setMarginStart(dp(6));
         hlp.setMarginEnd(dp(8));
         row.addView(hexInput, hlp);
-        Button apply = secondaryButton("적용");
+        Button apply = secondaryButton(str(R.string.apply));
         apply.setOnClickListener(v -> {
             String s = hexInput.getText().toString().trim().replace("#", "");
             if (!s.matches("[0-9a-fA-F]{6}")) {
-                Toast.makeText(this, "6자리 색상 코드를 입력해 주세요 (예: FF5722)", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, str(R.string.hex_invalid), Toast.LENGTH_SHORT).show();
                 return;
             }
             setColor(0xFF000000 | Integer.parseInt(s, 16));
@@ -438,55 +461,56 @@ public class MainActivity extends Activity {
 
     private void buildRemoteCard(LinearLayout root) {
         LinearLayout card = card(root);
-        cardTitle(card, "리모컨 버튼",
-                "리모컨 연동을 끄면 리모컨의 모든 버튼과 휠이 원래대로 동작해요.");
+        cardTitle(card, str(R.string.tab_remote), str(R.string.remote_desc));
         remoteOnOff(card);
         // 리모컨 연동이 꺼져 있으면 아래 설정은 회색으로(쓰이지 않음을 바로 알 수 있게)
         card = dimBody(card, () -> remoteOn());
-        tip(card, "리모컨 커서는 화면 가운데쯤에 두세요",
-                "커서가 화면 맨 위·아래 끝에 있으면 리모컨 신호가 잘려서 버튼과 휠을 "
-                        + "정확히 구분하기 어려워요. 가운데에 두면 가장 정확하게 동작해요.", Prefs.TIP_CURSOR_HIDDEN);
+        tip(card, str(R.string.tip_cursor_title), str(R.string.tip_cursor_body_btn), Prefs.TIP_CURSOR_HIDDEN);
 
-        subhead(card, "위/아래 버튼");
-        slider(card, "한 번에 스크롤할 거리", Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE,
-                10, 90, "%", "리모컨의 위/아래 버튼을 한 번 누를 때 넘길 거리");
-        slider(card, "버튼 스와이프 시간", Prefs.REMOTE_DURATION, Prefs.DEF_REMOTE_DURATION, 50, 1000, "ms",
-                "짧을수록 관성으로 더 멀리 넘어가요");
+        // 어떤 버튼으로 위/아래 넘길지 한곳에서 고른다
+        subhead(card, str(R.string.key_section));
+        toggle(card, str(R.string.key_updown), Prefs.KEY_UPDOWN, Prefs.DEF_KEY_UPDOWN, null);
+        toggle(card, str(R.string.key_brightness), Prefs.KEY_BRIGHTNESS, Prefs.DEF_KEY_BRIGHTNESS, null);
+        toggle(card, str(R.string.key_volume), Prefs.KEY_VOLUME, Prefs.DEF_KEY_VOLUME, null);
 
-        LinearLayout adv = collapsible(card, "고급 설정");
-        swipePosition(adv, "리모컨 위/아래 버튼과 화면 위 가상버튼이 이 위치를 중심으로 스와이프해요");
+        subhead(card, str(R.string.updown_buttons));
+        slider(card, str(R.string.scroll_distance), Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE,
+                10, 90, "%", null);
+        slider(card, str(R.string.remote_time), Prefs.REMOTE_DURATION, Prefs.DEF_REMOTE_DURATION, 50, 1000, "ms",
+                str(R.string.remote_time_hint));
+
+        LinearLayout adv = collapsible(card, str(R.string.advanced));
+        swipePosition(adv, str(R.string.pos_hint_remote));
     }
 
     /** 릴스·쇼츠 단축 버튼: 기능마다 [제목 + 사용 토글 → 설명 → 단축키] 같은 순서 */
     private void buildShortcutCard(LinearLayout root) {
         LinearLayout card = card(root);
-        cardTitle(card, "릴스·쇼츠 단축 버튼",
-                "인스타그램 릴스와 유튜브 쇼츠에서만 동작해요.");
+        cardTitle(card, str(R.string.sc_title), str(R.string.sc_desc));
         remoteOffNote(card);
         card = dimBody(card, this::remoteOn);
 
         if (Prefs.sideKeysOnly()) {
-            hint(card, "안드로이드 13 이하 기기(이북리더기 등)에서는 가운데 버튼이 이 앱에 전달되지 않아 "
-                    + "오른쪽·왼쪽 버튼 방식만 작동해요.");
+            hint(card, str(R.string.sc_legacy_note));
         }
 
-        LinearLayout sp = sectionToggle(card, "2배속", Prefs.SC_SPEED_ON, true);
-        caption(sp, "단축키");
-        radioInt(sp, "가운데 → 오른쪽 연속 누르기",
-                "가운데 버튼만 누르면 원래대로 재생/일시정지해요", Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_COMBO, true);
-        radioInt(sp, "가운데 버튼만 누르기",
-                "바로 2배속이 돼요. 대신 가운데 버튼으로 재생/일시정지는 못 해요",
+        LinearLayout sp = sectionToggle(card, str(R.string.speed_2x), Prefs.SC_SPEED_ON, true);
+        caption(sp, str(R.string.shortcut_keys));
+        radioInt(sp, str(R.string.speed_combo),
+                str(R.string.speed_combo_sub), Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_COMBO, true);
+        radioInt(sp, str(R.string.speed_center),
+                str(R.string.speed_center_sub),
                 Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_CENTER, true);
-        radioInt(sp, "오른쪽 버튼만 누르기",
-                "한 번 누르면 2배속, 다시 누르면 원래 속도. 안드로이드 13 이하(이북리더기 등)는 이 방식만 작동해요",
+        radioInt(sp, str(R.string.speed_right),
+                str(R.string.speed_right_sub),
                 Prefs.SC_SPEED_KEY, Prefs.SPEED_KEY_RIGHT, false);
 
-        LinearLayout cm = sectionToggle(card, "댓글 보기", Prefs.SC_COMMENT_ON, true);
-        caption(cm, "단축키");
-        radioInt(cm, "가운데 → 왼쪽 연속 누르기", "다시 누르면 댓글 창이 닫혀요",
+        LinearLayout cm = sectionToggle(card, str(R.string.comments), Prefs.SC_COMMENT_ON, true);
+        caption(cm, str(R.string.shortcut_keys));
+        radioInt(cm, str(R.string.comment_combo), str(R.string.comment_combo_sub),
                 Prefs.SC_COMMENT_KEY, Prefs.COMMENT_KEY_COMBO, true);
-        radioInt(cm, "왼쪽 버튼만 누르기",
-                "한 번 누르면 열리고, 다시 누르면 닫혀요. 안드로이드 13 이하(이북리더기 등)는 이 방식만 작동해요",
+        radioInt(cm, str(R.string.comment_left),
+                str(R.string.comment_left_sub),
                 Prefs.SC_COMMENT_KEY, Prefs.COMMENT_KEY_LEFT, false);
     }
 
@@ -508,8 +532,7 @@ public class MainActivity extends Activity {
     private final List<TextView> remoteOffNotes = new ArrayList<>();
 
     private void remoteOffNote(LinearLayout card) {
-        TextView t = text("리모컨 연동이 꺼져 있어 지금은 동작하지 않아요. 이 탭 맨 위에서 켜 주세요.",
-                14, INK, tfBold);
+        TextView t = text(str(R.string.remote_off_note), 14, INK, tfBold);
         t.setPadding(dp(12), dp(10), dp(12), dp(10));
         t.setBackground(outline(BG, 10));
         LinearLayout.LayoutParams lp = fullWidth();
@@ -540,7 +563,7 @@ public class MainActivity extends Activity {
         sw.setText("");
         sw.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, pill(), null);
         sw.setChecked(prefs.getBoolean(key, def));
-        sw.setContentDescription(title + " 사용");
+        sw.setContentDescription(str(R.string.cd_use, title));
         sw.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(key, on).apply());
         row.addView(sw, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -598,7 +621,7 @@ public class MainActivity extends Activity {
         col.setPadding(dp(12), 0, 0, 0);
         col.addView(text(label, 15, INK, tfMed));
         boolean blocked = needsCenter && Prefs.sideKeysOnly();
-        col.addView(text(blocked ? "이 기기(안드로이드 13 이하)에서는 작동하지 않아요" : sub, 13, HINT, false));
+        col.addView(text(blocked ? str(R.string.not_on_device) : sub, 13, HINT, false));
         row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setClickable(true);
         row.setOnClickListener(v -> {
@@ -642,7 +665,6 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean(Prefs.REMOTE, !on).apply();
             refresh();
         });
-        hint(card, "펜(S펜 등) 입력도 가로채니, 펜을 쓸 때는 꺼 주세요");
         remoteButtons.add(b);
     }
 
@@ -657,7 +679,7 @@ public class MainActivity extends Activity {
 
     /** 켜져 있으면 테두리만 있는 '끄기', 꺼져 있으면 검게 채운 '켜기'(지금 눌러야 할 버튼이 눈에 띄게) */
     private void styleOnOff(Button b, boolean on, String name) {
-        b.setText(name + (on ? " 끄기" : " 켜기"));
+        b.setText(str(on ? R.string.turn_off : R.string.turn_on, name));
         if (on) {
             b.setTextColor(INK);
             b.setBackground(pressable(outline(PAPER, 999), outline(PRESSED, 999)));
@@ -669,18 +691,18 @@ public class MainActivity extends Activity {
 
     /** 버튼 스와이프 위치(리모컨 위/아래 버튼·가상버튼 공통) */
     private void swipePosition(LinearLayout adv, String hintText) {
-        label(adv, "스와이프 위치");
+        label(adv, str(R.string.swipe_pos));
         hint(adv, hintText);
         TextView value = text("", 15, INK, tfMed);
         value.setPadding(0, dp(4), 0, dp(6));
         adv.addView(value);
         posValues.add(value);
         LinearLayout posRow = buttonRow(adv);
-        Button pick = secondaryButton("터치해서 정하기");
+        Button pick = secondaryButton(str(R.string.pick_touch));
         pick.setOnClickListener(v -> PickPositionActivity.open(this,
-                Prefs.SWIPE_X, Prefs.SWIPE_Y, "버튼 스와이프 위치 정하기"));
+                Prefs.SWIPE_X, Prefs.SWIPE_Y, str(R.string.pick_title_btn)));
         posRow.addView(pick, weight1());
-        Button center = secondaryButton("가운데로");
+        Button center = secondaryButton(str(R.string.to_center));
         center.setOnClickListener(v -> prefs.edit().putInt(Prefs.SWIPE_X, Prefs.DEF_SWIPE_X)
                 .putInt(Prefs.SWIPE_Y, Prefs.DEF_SWIPE_Y).apply());
         posRow.addView(center, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -692,50 +714,49 @@ public class MainActivity extends Activity {
 
     private void buildWheelCard(LinearLayout root) {
         LinearLayout card = card(root);
-        cardTitle(card, "리모컨 휠",
-                "리모컨 연동을 끄면 리모컨의 모든 버튼과 휠이 원래대로 동작해요.");
+        cardTitle(card, str(R.string.tab_wheel), str(R.string.remote_desc));
         remoteOnOff(card);
         card = dimBody(card, this::remoteOn);
-        tip(card, "리모컨 커서는 화면 가운데쯤에 두세요",
-                "커서가 화면 맨 위·아래 끝에 있으면 휠 신호가 잘려서 얼마나 돌렸는지 정확히 알 수 없어요.", Prefs.TIP_CURSOR_HIDDEN);
+        tip(card, str(R.string.tip_cursor_title), str(R.string.tip_cursor_body_wheel), Prefs.TIP_CURSOR_HIDDEN);
 
-        subhead(card, "기본 설정");
+        String ticks = str(R.string.unit_ticks), times = str(R.string.unit_times);
+        subhead(card, str(R.string.basic_settings));
 
-        slider(card, "한 칸 돌릴 때 거리", Prefs.WHEEL_STEP, Prefs.DEF_WHEEL_STEP, 1, 40, "%",
-                "천천히 한 칸 돌릴 때 넘길 거리(화면 높이 기준)");
-        slider(card, "빠르게 돌릴 때 칸 수", Prefs.WHEEL_FAST_TICKS, Prefs.DEF_WHEEL_FAST_TICKS, 1, 15, "칸",
-                "빠르게 돌릴 때 신호 하나를 최소 몇 칸으로 칠지. 올릴수록 많이 넘어가요");
-        slider(card, "빠르게 돌릴 때 가속", Prefs.WHEEL_ACCEL, Prefs.DEF_WHEEL_ACCEL, 0, 200, "%",
-                "빠를 때 거리에 더하는 비율. 100%면 2배, 0이면 가속 없음");
-        toggle(card, "휠 방향 반대로", Prefs.WHEEL_INVERT, false, "휠을 내리면 위로, 올리면 아래로 넘어가요");
+        slider(card, str(R.string.wheel_step), Prefs.WHEEL_STEP, Prefs.DEF_WHEEL_STEP, 1, 40, "%",
+                str(R.string.wheel_step_hint));
+        slider(card, str(R.string.wheel_fast_ticks), Prefs.WHEEL_FAST_TICKS, Prefs.DEF_WHEEL_FAST_TICKS, 1, 15, ticks,
+                str(R.string.wheel_fast_ticks_hint));
+        slider(card, str(R.string.wheel_accel), Prefs.WHEEL_ACCEL, Prefs.DEF_WHEEL_ACCEL, 0, 200, "%",
+                str(R.string.wheel_accel_hint));
+        toggle(card, str(R.string.wheel_invert), Prefs.WHEEL_INVERT, false, str(R.string.wheel_invert_hint));
 
-        LinearLayout adv = collapsible(card, "고급 설정");
-        slider(adv, "휠 스와이프 시간", Prefs.WHEEL_DURATION, Prefs.DEF_WHEEL_DURATION, 50, 800, "ms",
-                "짧을수록 관성으로 더 미끄러지고, 길수록 정확히 그 거리만 가요");
-        toggle(adv, "반대 방향 튐 무시", Prefs.WHEEL_DEBOUNCE, true,
-                "아래로 돌리는 중 잘못 들어온 반대 방향 신호를 무시해요");
-        toggle(adv, "관성 없이 딱 멈추기", Prefs.WHEEL_PRECISE, false,
-                "정확히 그 거리만 가요. 대신 조금 끊겨 보일 수 있어요");
+        LinearLayout adv = collapsible(card, str(R.string.advanced));
+        slider(adv, str(R.string.wheel_time), Prefs.WHEEL_DURATION, Prefs.DEF_WHEEL_DURATION, 50, 800, "ms",
+                str(R.string.wheel_time_hint));
+        toggle(adv, str(R.string.wheel_debounce), Prefs.WHEEL_DEBOUNCE, true,
+                str(R.string.wheel_debounce_hint));
+        toggle(adv, str(R.string.wheel_precise), Prefs.WHEEL_PRECISE, false,
+                str(R.string.wheel_precise_hint));
 
-        subhead(adv, "'빠르게' 판단 기준");
-        slider(adv, "한 번에 몰려 온 칸 수", Prefs.WHEEL_ACCEL_MIN, Prefs.DEF_WHEEL_ACCEL_MIN, 2, 10, "칸",
-                "빨리 돌리면 리모컨이 여러 칸을 한 번에 보내요. 이 칸 수 이상이면 '빠르게'");
-        slider(adv, "연달아 온 횟수", Prefs.WHEEL_FAST_CHAIN, Prefs.DEF_WHEEL_FAST_CHAIN, 2, 8, "번",
-                "휠 신호가 빠른 간격으로 이 횟수만큼 이어져도 '빠르게'");
-        slider(adv, "한 번에 최대 칸 수", Prefs.WHEEL_MAX, Prefs.DEF_WHEEL_MAX, 1, 30, "칸",
-                "신호 하나로 넘길 수 있는 최대 칸 수(너무 많이 튀는 것 방지)");
+        subhead(adv, str(R.string.fast_criteria));
+        slider(adv, str(R.string.accel_min), Prefs.WHEEL_ACCEL_MIN, Prefs.DEF_WHEEL_ACCEL_MIN, 2, 10, ticks,
+                str(R.string.accel_min_hint));
+        slider(adv, str(R.string.fast_chain), Prefs.WHEEL_FAST_CHAIN, Prefs.DEF_WHEEL_FAST_CHAIN, 2, 8, times,
+                str(R.string.fast_chain_hint));
+        slider(adv, str(R.string.wheel_max), Prefs.WHEEL_MAX, Prefs.DEF_WHEEL_MAX, 1, 30, ticks,
+                str(R.string.wheel_max_hint));
 
-        subhead(adv, "커서가 화면 끝에 있을 때");
-        toggle(adv, "잘린 신호 보정", Prefs.EDGE_FIX, true,
-                "끝에서는 신호가 잘려 칸 수를 몰라요. 잘린 신호가 연달아 오면 '빠르게'로 봐요");
-        slider(adv, "몇 번 연달아 오면 '빠르게'", Prefs.EDGE_CHAIN_COUNT, Prefs.DEF_EDGE_CHAIN_COUNT, 2, 6, "번",
-                "끝에서 두세 번만 돌렸는데 가속되면 올리세요");
-        slider(adv, "그때 칠 칸 수", Prefs.EDGE_TICKS, Prefs.DEF_EDGE_TICKS, 1, 10, "칸",
-                "끝에서 빠르게 돌릴 때 덜 넘어가면 올리세요");
+        subhead(adv, str(R.string.edge_head));
+        toggle(adv, str(R.string.edge_fix), Prefs.EDGE_FIX, true,
+                str(R.string.edge_fix_hint));
+        slider(adv, str(R.string.edge_chain), Prefs.EDGE_CHAIN_COUNT, Prefs.DEF_EDGE_CHAIN_COUNT, 2, 6, times,
+                str(R.string.edge_chain_hint));
+        slider(adv, str(R.string.edge_ticks), Prefs.EDGE_TICKS, Prefs.DEF_EDGE_TICKS, 1, 10, ticks,
+                str(R.string.edge_ticks_hint));
 
-        subhead(adv, "판단 방식");
-        toggle(adv, "커서 위치 무시 방식 (추천)", Prefs.WHEEL_TIMING, true,
-                "끄면 '신호 길이 기준' 방식으로 판단해요");
+        subhead(adv, str(R.string.judge_head));
+        toggle(adv, str(R.string.wheel_timing), Prefs.WHEEL_TIMING, true,
+                str(R.string.wheel_timing_hint));
 
     }
 
@@ -745,23 +766,51 @@ public class MainActivity extends Activity {
 
     /** '공통' 카드 안의 '이 기기에 맞게 자동 조정' 묶음(리모컨 버튼·휠·가상버튼을 한꺼번에 맞춤) */
     private void buildCalibrateSection(LinearLayout card) {
-        cardTitle(card, "이 기기에 맞게 자동 조정",
-                "기기마다 손을 뗀 뒤 미끄러지는 정도가 달라서, 같은 설정이어도 넘어가는 양이 달라요. "
-                        + "앱이 직접 스와이프해 보고 리모컨 위/아래 버튼·휠·화면 위 가상버튼의 거리를 한꺼번에 맞춰요.");
-        Button go = primaryButton("자동 조정 시작");
+        cardTitle(card, str(R.string.calib_title), str(R.string.calib_desc));
+        Button go = primaryButton(str(R.string.calib_start));
         go.setOnClickListener(v -> startActivity(new Intent(this, TestListActivity.class)
                 .putExtra("calibrate", true)));
         LinearLayout.LayoutParams glp = fullWidth();
         glp.topMargin = dp(12);
         card.addView(go, glp);
-        hint(card, "약 1분 걸려요. 그동안 화면을 건드리지 마세요. 끝나면 결과가 화면 위에 나와요.");
+        hint(card, str(R.string.calib_hint));
 
-        LinearLayout adv = collapsible(card, "목표 바꾸기");
-        hint(adv, "1.00장 = 화면 높이만큼. 처음 값은 개발자 휴대폰에서 맞춘 느낌이에요.");
-        screensSlider(adv, "리모컨 위/아래 버튼 1번", Prefs.TARGET_REMOTE, Prefs.DEF_TARGET_REMOTE, 10, 150);
-        screensSlider(adv, "휠 천천히 1칸", Prefs.TARGET_WHEEL, Prefs.DEF_TARGET_WHEEL, 3, 60);
-        screensSlider(adv, "휠 빠르게 돌릴 때 1칸", Prefs.TARGET_WHEEL_FAST, Prefs.DEF_TARGET_WHEEL_FAST, 5, 100);
-        screensSlider(adv, "화면 가상버튼 1번", Prefs.TARGET_BUTTON, Prefs.DEF_TARGET_BUTTON, 10, 150);
+        LinearLayout adv = collapsible(card, str(R.string.change_target));
+        hint(adv, str(R.string.target_hint));
+        screensSlider(adv, str(R.string.t_remote), Prefs.TARGET_REMOTE, Prefs.DEF_TARGET_REMOTE, 10, 150);
+        screensSlider(adv, str(R.string.t_wheel), Prefs.TARGET_WHEEL, Prefs.DEF_TARGET_WHEEL, 3, 60);
+        screensSlider(adv, str(R.string.t_wheel_fast), Prefs.TARGET_WHEEL_FAST, Prefs.DEF_TARGET_WHEEL_FAST, 5, 100);
+        screensSlider(adv, str(R.string.t_button), Prefs.TARGET_BUTTON, Prefs.DEF_TARGET_BUTTON, 10, 150);
+    }
+
+    /** 설정 화면의 '언어' 카드: 시스템 설정 따르기 + 5개 언어 */
+    private void buildLangCard(LinearLayout root) {
+        LinearLayout card = card(root);
+        cardTitle(card, str(R.string.lang_title), null);
+        String cur = Lang.code(this);
+        for (int i = 0; i < Lang.CODES.length; i++) {
+            final String code = Lang.CODES[i];
+            String name = i == 0 ? str(R.string.lang_system) : Lang.NAMES[i];
+            boolean sel = code.equals(cur);
+            LinearLayout row = hbox();
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(12), 0, dp(4));
+            View dot = new View(this);
+            dot.setBackground(radioDot(sel));
+            row.addView(dot, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            TextView t = text(name, 15, INK, tfMed);
+            t.setPadding(dp(12), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.setClickable(true);
+            row.setContentDescription(name + (sel ? str(R.string.cd_selected) : ""));
+            row.setOnClickListener(v -> {
+                if (code.equals(Lang.code(this))) return;
+                prefs.edit().putString(Prefs.LANG, code).apply();
+                SwipeWidget.updateAll(this);
+                recreate();
+            });
+            card.addView(row, fullWidth());
+        }
     }
 
     /** 목표 슬라이더: 값을 '0.74장'처럼 보여 준다(저장은 100분의 1 단위 정수) */
@@ -769,10 +818,10 @@ public class MainActivity extends Activity {
         SeekBar sb = slider(parent, label, key, def, min, max, "", null);
         LinearLayout head = (LinearLayout) parent.getChildAt(parent.indexOfChild(sb) - 1);
         TextView value = (TextView) head.getChildAt(1);
-        value.setText(String.format("%.2f장", (sb.getProgress() + min) / 100f));
+        value.setText(str(R.string.screens_fmt, (sb.getProgress() + min) / 100f));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                value.setText(String.format("%.2f장", (p + min) / 100f));
+                value.setText(str(R.string.screens_fmt, (p + min) / 100f));
             }
             @Override public void onStartTrackingTouch(SeekBar s) { }
             @Override public void onStopTrackingTouch(SeekBar s) {
@@ -781,26 +830,41 @@ public class MainActivity extends Activity {
         });
     }
 
+    /**
+     * 접근성 설정으로 보내기 전에 권한을 무엇에 쓰는지 알리고 동의를 받는다
+     * (Google Play 접근성 API 정책의 '눈에 띄는 공개 및 동의' 요건).
+     */
+    private void openA11ySettings() {
+        new AlertDialog.Builder(this)
+                .setTitle(str(R.string.a11y_disclosure_title))
+                .setMessage(str(R.string.a11y_disclosure_msg))
+                .setNegativeButton(str(R.string.a11y_disagree), null)
+                .setPositiveButton(str(R.string.a11y_agree),
+                        (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .show();
+    }
+
     private void buildEtcCard(LinearLayout root) {
         LinearLayout card = card(root);
-        cardTitle(card, "설정 관리", null);
+        cardTitle(card, str(R.string.manage_title), null);
 
-        Button acc = secondaryButton("접근성 설정 열기");
-        acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button acc = secondaryButton(str(R.string.open_a11y));
+        acc.setOnClickListener(v -> openA11ySettings());
         LinearLayout.LayoutParams alp = fullWidth();
         alp.topMargin = dp(12);
         card.addView(acc, alp);
 
-        Button reset = secondaryButton("모든 설정을 기본값으로");
+        Button reset = secondaryButton(str(R.string.reset_all));
         reset.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("모든 설정을 기본값으로 되돌릴까요?")
-                .setMessage("색상·거리·리모컨·휠 설정이 모두 처음 값으로 돌아가요.")
-                .setNegativeButton("취소", null)
-                .setPositiveButton("되돌리기", (d, w) -> {
+                .setTitle(str(R.string.reset_title))
+                .setMessage(str(R.string.reset_msg))
+                .setNegativeButton(str(R.string.cancel), null)
+                .setPositiveButton(str(R.string.reset_do), (d, w) -> {
                     boolean visible = prefs.getBoolean(Prefs.VISIBLE, false);
-                    prefs.edit().clear().putBoolean(Prefs.VISIBLE, visible).apply();
+                    String lang = Lang.code(this);           // 언어는 그대로 둔다
+                    prefs.edit().clear().putBoolean(Prefs.VISIBLE, visible).putString(Prefs.LANG, lang).apply();
                     SwipeWidget.updateAll(this);
-                    Toast.makeText(this, "기본값으로 되돌렸어요", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, str(R.string.reset_done), Toast.LENGTH_SHORT).show();
                     recreate();
                 })
                 .show());
@@ -808,17 +872,90 @@ public class MainActivity extends Activity {
         rlp.topMargin = dp(8);
         card.addView(reset, rlp);
 
-        Button upd = secondaryButton("업데이트 확인");
-        upd.setOnClickListener(x -> UpdateChecker.check(this, true));
-        LinearLayout.LayoutParams ulp = fullWidth();
-        ulp.topMargin = dp(8);
-        card.addView(upd, ulp);
+        Button logBtn = secondaryButton(str(R.string.log_btn));
+        logBtn.setOnClickListener(x -> new AlertDialog.Builder(this)
+                .setTitle(str(R.string.log_title))
+                .setMessage(str(R.string.log_msg))
+                .setNegativeButton(str(R.string.save_file), (d, w) -> saveLogFile())
+                .setPositiveButton(str(R.string.share), (d, w) -> shareLog())
+                .setNeutralButton(str(R.string.cancel), null)
+                .show());
+        LinearLayout.LayoutParams llp = fullWidth();
+        llp.topMargin = dp(8);
+        card.addView(logBtn, llp);
+
+        if (UpdateChecker.ENABLED) {   // Play 배포판은 Play 스토어가 업데이트를 맡으므로 버튼 없음
+            Button upd = secondaryButton(str(R.string.check_update));
+            upd.setOnClickListener(x -> UpdateChecker.check(this, true));
+            LinearLayout.LayoutParams ulp = fullWidth();
+            ulp.topMargin = dp(8);
+            card.addView(upd, ulp);
+        }
 
         String ver = UpdateChecker.currentVersion(this);
-        TextView v = text("버전 " + ver, 12, HINT, false);
+        TextView v = text(str(R.string.version_fmt, ver), 12, HINT, false);
         v.setGravity(Gravity.CENTER);
         v.setPadding(0, dp(14), 0, 0);
         card.addView(v, fullWidth());
+    }
+
+    // =====================================================================
+    // 로그 보내기
+    // =====================================================================
+
+    private static final int REQ_SAVE_LOG = 7101;
+    private java.io.File pendingLog;
+
+    private void shareLog() {
+        java.io.File f = DebugLog.buildReport(this);
+        if (f == null) { Toast.makeText(this, str(R.string.log_fail), Toast.LENGTH_SHORT).show(); return; }
+        android.net.Uri uri = LogProvider.uriFor(this, f);
+        String title = "MITER Control log - " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + " / Android " + android.os.Build.VERSION.RELEASE + " / " + UpdateChecker.currentVersion(this);
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, title)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(android.content.ClipData.newRawUri("log", uri));
+        try {
+            startActivity(Intent.createChooser(send, str(R.string.log_chooser)));
+        } catch (Exception e) {
+            Toast.makeText(this, str(R.string.log_no_app), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void saveLogFile() {
+        java.io.File f = DebugLog.buildReport(this);
+        if (f == null) { Toast.makeText(this, str(R.string.log_fail), Toast.LENGTH_SHORT).show(); return; }
+        pendingLog = f;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TITLE, f.getName());
+        try {
+            startActivityForResult(i, REQ_SAVE_LOG);
+        } catch (Exception e) {
+            Toast.makeText(this, str(R.string.save_screen_fail), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_SAVE_LOG) return;
+        java.io.File f = pendingLog;
+        pendingLog = null;
+        if (res != RESULT_OK || data == null || data.getData() == null || f == null) return;
+        try (java.io.InputStream in = new java.io.FileInputStream(f);
+             java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+            byte[] b = new byte[16384];
+            int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            Toast.makeText(this, str(R.string.log_saved), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, str(R.string.save_fail, String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+        }
     }
 
     // =====================================================================
@@ -833,27 +970,27 @@ public class MainActivity extends Activity {
             statusIcon.setText("!");
             statusIcon.setTextColor(INK);
             statusIcon.setBackground(oval(PAPER, true));
-            statusTitle.setText("처음 설정이 필요해요");
-            statusDesc.setText("아래 두 단계만 하면 바로 쓸 수 있어요. (처음 한 번만)");
+            statusTitle.setText(str(R.string.setup_needed));
+            statusDesc.setText(str(R.string.setup_needed_desc));
             statusDesc.setVisibility(View.VISIBLE);
             setupBox.setVisibility(View.VISIBLE);
             statusCard.setVisibility(View.VISIBLE);
-            headerStatus.setText("!  처음 설정이 필요해요");
+            headerStatus.setText("!  " + str(R.string.setup_needed));
         } else {
             statusIcon.setText("✓");
             statusIcon.setTextColor(PAPER);
             statusIcon.setBackground(oval(INK, false));
-            statusTitle.setText("사용 준비 완료");
+            statusTitle.setText(str(R.string.ready));
             statusDesc.setVisibility(View.GONE);
             setupBox.setVisibility(View.GONE);
             statusCard.setVisibility(View.GONE);
-            headerStatus.setText("✓  사용 준비 완료");
+            headerStatus.setText("✓  " + str(R.string.ready));
         }
 
-        styleOnOff(primaryBtn, showing, "가상버튼");
+        styleOnOff(primaryBtn, showing, str(R.string.name_buttons));
         boolean remoteOn = prefs.getBoolean(Prefs.REMOTE, Prefs.DEF_REMOTE);
         for (int i = 0; i < remoteButtons.size(); i++) {
-            styleOnOff(remoteButtons.get(i), remoteOn, "리모컨 연동");
+            styleOnOff(remoteButtons.get(i), remoteOn, str(R.string.name_remote));
         }
 
         for (Object[] d : dismissTips) {
@@ -874,7 +1011,7 @@ public class MainActivity extends Activity {
             boolean sel = intRadioValue((String) r[1]) == (Integer) r[2];
             ((View) r[3]).setBackground(radioDot(sel));
             ((View) r[0]).setAlpha(blocked ? 0.35f : 1f);
-            ((View) r[0]).setContentDescription(r[4] + (blocked ? ", 이 기기에서는 작동하지 않음" : sel ? ", 선택됨" : ""));
+            ((View) r[0]).setContentDescription(r[4] + (blocked ? str(R.string.cd_blocked) : sel ? str(R.string.cd_selected) : ""));
         }
         for (Object[] r : radios) {
             boolean blocked = r[7] != null && prefs.getBoolean((String) r[7], false);
@@ -882,7 +1019,7 @@ public class MainActivity extends Activity {
             ((View) r[3]).setBackground(radioDot(sel));
             ((View) r[0]).setAlpha(blocked ? 0.35f : 1f);
             ((TextView) r[5]).setText(blocked ? (String) r[8] : (String) r[6]);
-            ((View) r[0]).setContentDescription(r[4] + (blocked ? ", " + r[8] : sel ? ", 선택됨" : ""));
+            ((View) r[0]).setContentDescription(r[4] + (blocked ? ", " + r[8] : sel ? str(R.string.cd_selected) : ""));
         }
 
         int color = Prefs.color(this);
@@ -893,7 +1030,7 @@ public class MainActivity extends Activity {
         if (hexInput != null && !hexInput.hasFocus()) {
             hexInput.setText(String.format("%06X", color & 0xFFFFFF));
         }
-        String pos = String.format("현재: 가로 %d%% · 세로 %d%%",
+        String pos = str(R.string.pos_fmt,
                 prefs.getInt(Prefs.SWIPE_X, Prefs.DEF_SWIPE_X), prefs.getInt(Prefs.SWIPE_Y, Prefs.DEF_SWIPE_Y));
         for (TextView t : posValues) t.setText(pos);
     }
@@ -978,7 +1115,7 @@ public class MainActivity extends Activity {
             TextView x = text("✕", 16, INK, tfBold);
             x.setGravity(Gravity.CENTER);
             x.setClickable(true);
-            x.setContentDescription("이 팁 닫기");
+            x.setContentDescription(str(R.string.cd_close_tip));
             x.setBackground(pressable(round(PAPER, 999), round(PRESSED, 999)));
             x.setOnClickListener(v -> prefs.edit().putBoolean(dismissKey, true).apply());
             LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(dp(32), dp(32));
@@ -998,6 +1135,42 @@ public class MainActivity extends Activity {
     }
 
     /** 슬라이더: 이름 · 현재 값(오른쪽, 굵게) · 막대 · 한 줄 설명 */
+    /**
+     * 슬라이더 막대: 회색 바탕 + 왼쪽(채워진 부분) 검정. 직접 그린다.
+     * (기기 기본 막대나 GradientDrawable 을 쓰면 Boox 이북리더기가 색을 덮어써서
+     *  채워진 부분이 안 보이거나 막대 전체가 검게 나온다)
+     */
+    private android.graphics.drawable.Drawable sliderTrack(final SeekBar sb) {
+        final float h = dp(4);
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.RectF r = new android.graphics.RectF();
+
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cy = b.exactCenterY();
+                // 흑백 화면에서도 구분되도록 색뿐 아니라 굵기도 다르게: 채운 부분은 굵게, 나머지는 가늘게
+                float thin = h / 2;
+                r.set(b.left, cy - thin / 2, b.right, cy + thin / 2);
+                paint.setColor(0xFF9A9A9A);
+                c.drawRoundRect(r, thin / 2, thin / 2, paint);
+                // 채운 길이는 조절바 값에서 직접 계산(Boox 는 막대에 진행 값(level)을 넘겨주지 않음)
+                int range = sb.getMax();
+                float fill = range <= 0 ? 0 : b.width() * Math.max(0, Math.min(range, sb.getProgress())) / (float) range;
+                if (fill > 0) {
+                    r.set(b.left, cy - h / 2, b.left + fill, cy + h / 2);
+                    paint.setColor(INK);
+                    c.drawRoundRect(r, h / 2, h / 2, paint);
+                }
+            }
+            @Override protected boolean onLevelChange(int level) { invalidateSelf(); return true; }
+            @Override public int getIntrinsicHeight() { return (int) h; }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
     private SeekBar slider(LinearLayout parent, String label, String key, int def,
                            int min, int max, String unit, String hintText) {
         LinearLayout head = hbox();
@@ -1016,8 +1189,9 @@ public class MainActivity extends Activity {
         sb.setContentDescription(label);
         sb.setBackground(null);
         sb.setSplitTrack(false);
-        sb.setProgressTintList(ColorStateList.valueOf(INK));
-        sb.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF8A8A8A));
+        // 막대는 직접 그린다: 기기 기본 막대에 색만 입히면 일부 기기(Boox 이북리더기 등)에서
+        // 채워진(검은) 부분이 아예 그려지지 않는다
+        sb.setProgressDrawable(sliderTrack(sb));
         GradientDrawable thumb = new GradientDrawable();
         thumb.setShape(GradientDrawable.OVAL);
         thumb.setColor(PAPER);
@@ -1046,12 +1220,12 @@ public class MainActivity extends Activity {
         LinearLayout head = hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(0, dp(16), 0, 0);
-        head.addView(text("버튼 투명도", 15, INK, tfMed), weight1());
+        head.addView(text(str(R.string.btn_transparency), 15, INK, tfMed), weight1());
         int cur = Math.max(0, Math.min(80, 100 - prefs.getInt(Prefs.ALPHA, Prefs.DEF_ALPHA)));
         TextView value = text(cur + "%", 17, INK, tfXBold);
         head.addView(value);
         parent.addView(head);
-        SeekBar sb = slider(new LinearLayout(this), "버튼 투명도", "__tmp", cur, 0, 80, "%", null);
+        SeekBar sb = slider(new LinearLayout(this), str(R.string.btn_transparency), "__tmp", cur, 0, 80, "%", null);
         ((ViewGroup) sb.getParent()).removeView(sb);
         sb.setProgress(cur);
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -1119,7 +1293,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tlp2.setMarginEnd(dp(10));
         head.addView(t, tlp2);
-        TextView state = text("펼치기", 14, INK, tfMed);
+        TextView state = text(str(R.string.expand), 14, INK, tfMed);
         state.setPadding(0, 0, dp(8), 0);
         head.addView(state);
         View chev = new View(this);
@@ -1127,7 +1301,7 @@ public class MainActivity extends Activity {
         chev.setBackground(cd);
         head.addView(chev, new LinearLayout.LayoutParams(dp(20), dp(20)));
         head.setClickable(true);
-        head.setContentDescription(title + " 펼치기");
+        head.setContentDescription(title + " " + str(R.string.expand));
         LinearLayout.LayoutParams hlp = fullWidth();
         hlp.topMargin = dp(24);
         parent.addView(head, hlp);
@@ -1138,9 +1312,9 @@ public class MainActivity extends Activity {
         head.setOnClickListener(v -> {
             boolean open = body.getVisibility() != View.VISIBLE;
             body.setVisibility(open ? View.VISIBLE : View.GONE);
-            state.setText(open ? "접기" : "펼치기");
+            state.setText(str(open ? R.string.collapse : R.string.expand));
             cd.setUp(open);
-            head.setContentDescription(title + (open ? " 접기" : " 펼치기"));
+            head.setContentDescription(title + " " + str(open ? R.string.collapse : R.string.expand));
         });
         return body;
     }

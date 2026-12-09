@@ -1,18 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MITER Control 아이콘: 검은 바탕 위 흰 m (원본 icon.jpg 966px 좌표를 108dp 아이콘의 가운데 72dp 안에 맞춤) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-  <group android:pivotX="54" android:pivotY="51.5" android:scaleX="1.15" android:scaleY="1.15" android:translateY="2.5">
-    <!-- 위로 쓸어 올리는 화살촉 -->
-    <path android:strokeColor="#111111" android:strokeWidth="5.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M42,40 L54,28 L66,40" />
-    <!-- 손가락이 지나간 자국 -->
-    <path android:strokeColor="#111111" android:strokeWidth="5.5" android:strokeLineCap="round"
-        android:pathData="M54,33 L54,54" />
-    <!-- 화면을 누른 손끝 -->
-    <path android:strokeColor="#111111" android:strokeWidth="3.5"
-        android:pathData="M54,56.5 a12.5,12.5 0 1,0 0.01,0 Z" />
-    <path android:fillColor="#111111"
-        android:pathData="M54,62 a7,7 0 1,0 0.01,0 Z" />
+  <group android:translateX="18" android:translateY="18"
+      android:scaleX="0.074534" android:scaleY="0.074534">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M215,263 H751 A70,70 0 0 1 821,333 V678 A25,25 0 0 1 796,703 H757 A25,25 0 0 1 732,678 V362 A15,15 0 0 0 717,347 H541 A15,15 0 0 0 526,362 V678 A25,25 0 0 1 501,703 H462 A25,25 0 0 1 437,678 V362 A15,15 0 0 0 422,347 H248 A15,15 0 0 0 233,362 V678 A25,25 0 0 1 208,703 H170 A25,25 0 0 1 145,678 V333 A70,70 0 0 1 215,263 Z" />
   </group>
 </vector>

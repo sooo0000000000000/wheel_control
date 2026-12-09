@@ -31,7 +31,7 @@ public class SwipeWidget extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         v.setInt(R.id.widget_circle, "setColorFilter", color);
         v.setInt(R.id.widget_arrows, "setColorFilter", on ? Prefs.contrastColor(color) : 0xFFE0E0E0);
-        v.setTextViewText(R.id.widget_label, on ? "켜짐" : "꺼짐");
+        v.setTextViewText(R.id.widget_label, Lang.s(c, on ? R.string.widget_on : R.string.widget_off));
 
         Intent i = new Intent(c, ToggleActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);

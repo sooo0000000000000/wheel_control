@@ -7,14 +7,14 @@ if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
 
 android {
     namespace 'com.easyswipe.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.easyswipe.app'
         minSdk 26
         targetSdk 35
-        versionCode 24
-        versionName '3.11'
+        versionCode 25
+        versionName '3.12'
     }
 
     signingConfigs {
@@ -24,12 +24,34 @@ android {
             keyAlias ksProps.getProperty('keyAlias', 'easyswipe')
             keyPassword ksProps.getProperty('keyPassword')
         }
+        // Play 스토어 업로드 키 (앱 서명 키는 Play App Signing이 따로 관리)
+        play {
+            storeFile file('play-upload.jks')
+            storePassword ksProps.getProperty('playStorePassword')
+            keyAlias ksProps.getProperty('playKeyAlias', 'upload')
+            keyPassword ksProps.getProperty('playKeyPassword')
+        }
+    }
+
+    // github: GitHub 릴리스 배포판(앱 자체 업데이트 포함, build.sh/release.sh와 같은 구성)
+    // play  : Google Play 배포판(자체 업데이트 제거) → ./gradlew bundlePlayRelease 로 AAB 생성
+    flavorDimensions 'dist'
+    productFlavors {
+        github {
+            dimension 'dist'
+            signingConfig signingConfigs.release
+        }
+        play {
+            dimension 'dist'
+            applicationId 'com.miter.control'   // Play판 패키지명 (등록 후 변경 불가). build-aab.sh의 APP_ID와 같게
+            targetSdk 36   // Play 요구사항: 2026-08-31부터 신규 앱·업데이트는 API 36 이상
+            signingConfig signingConfigs.play
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
         }
     }
 

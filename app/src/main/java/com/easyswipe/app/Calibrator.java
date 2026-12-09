@@ -38,6 +38,11 @@ final class Calibrator {
 
     void cancel() { cancelled = true; h.removeCallbacksAndMessages(null); }
 
+    /** 테스트 목록 화면(고른 언어)의 글자 */
+    private String str(int id, Object... args) {
+        return args.length == 0 ? list.getContext().getString(id) : list.getContext().getString(id, args);
+    }
+
     // ------------------------------------------------------------ 측정
 
     /** 목록의 현재 스크롤 위치(px). 항목 높이가 모두 같다고 본다. */
@@ -88,7 +93,7 @@ final class Calibrator {
                           Trial trial, long extraWait, Runnable next, int tries, int bestV, float bestErr) {
         if (cancelled) return;
         prefs.edit().putInt(key, value).apply();
-        listener.onProgress(title + " 맞추는 중… (" + (tries + 1) + "번째 시도)");
+        listener.onProgress(str(R.string.cal_trying, title, tries + 1));
         measure(trial::run, extraWait, movedAll -> {
             float moved = movedAll / perUnit;
             float err = Math.abs(moved - target) / target;
@@ -102,7 +107,7 @@ final class Calibrator {
             boolean good = err < 0.06f;
             if (good || nv == value || tries + 1 >= MAX_TRIES) {
                 prefs.edit().putInt(key, bv).apply();
-                summary.append(String.format("%s: %.2f장 (목표 %.2f장)\n", title, moved, target));
+                summary.append(str(R.string.cal_result, title, moved, target)).append('\n');
                 next.run();
             } else {
                 final int fbv = bv;
@@ -123,10 +128,10 @@ final class Calibrator {
         if (cancelled) return;
         if (!SwipeService.canCalibrate()) {
             if (waited < 15000) {
-                listener.onProgress("접근성 서비스 연결을 기다리는 중…");
+                listener.onProgress(str(R.string.cal_wait));
                 h.postDelayed(() -> startWhenReady(waited + 1000), 1000);
             } else {
-                listener.onFail("접근성에서 '쉬운 스와이프'를 먼저 켜 주세요.");
+                listener.onFail(str(R.string.cal_need_a11y));
             }
             return;
         }
@@ -140,14 +145,14 @@ final class Calibrator {
         float tButton = prefs.getInt(Prefs.TARGET_BUTTON, Prefs.DEF_TARGET_BUTTON) / 100f;
 
         Runnable finish = () -> listener.onDone(summary.toString().trim());
-        Runnable button = () -> tune("화면 가상버튼", Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, tButton, 1,
+        Runnable button = () -> tune(str(R.string.cal_button), Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, tButton, 1,
                 () -> SwipeService.simulateButton(1, 0), 0, finish);
         // 빠르게: 6칸을 빠른 간격으로 → 1칸당 양을 '가속'으로 맞춤
-        Runnable fast = () -> tune("휠 빠르게", Prefs.WHEEL_ACCEL, Prefs.DEF_WHEEL_ACCEL, 0, 200, tFast, 6,
+        Runnable fast = () -> tune(str(R.string.cal_fast), Prefs.WHEEL_ACCEL, Prefs.DEF_WHEEL_ACCEL, 0, 200, tFast, 6,
                 () -> SwipeService.simulateWheel(6, 120), 1500, button);
-        Runnable wheel = () -> tune("휠 1칸", Prefs.WHEEL_STEP, Prefs.DEF_WHEEL_STEP, 1, 40, tWheel, 1,
+        Runnable wheel = () -> tune(str(R.string.cal_wheel), Prefs.WHEEL_STEP, Prefs.DEF_WHEEL_STEP, 1, 40, tWheel, 1,
                 () -> SwipeService.simulateWheel(1, 0), 0, fast);
-        tune("리모컨 상하버튼", Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE, 10, 90, tRemote, 1,
+        tune(str(R.string.cal_remote), Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE, 10, 90, tRemote, 1,
                 () -> SwipeService.simulateRemote(1, 0), 0, wheel);
     }
 }

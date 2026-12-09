@@ -32,6 +32,11 @@ public class PickPositionActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -91,12 +96,12 @@ public class PickPositionActivity extends Activity {
             canvas.drawCircle(x, y, dp(14), dot);
 
             float ty = y < getHeight() / 2f ? getHeight() * 0.75f : getHeight() * 0.25f;
-            canvas.drawText(title != null ? title : "스와이프 위치 정하기", getWidth() / 2f, ty, text);
-            canvas.drawText("원하는 곳을 터치하세요",
+            canvas.drawText(title != null ? title : getString(R.string.pick_default_title), getWidth() / 2f, ty, text);
+            canvas.drawText(getString(R.string.pick_touch_here),
                     getWidth() / 2f, ty + text.getTextSize() * 1.6f, text);
-            canvas.drawText("끌어서 조정 · 손을 떼면 저장",
+            canvas.drawText(getString(R.string.pick_drag),
                     getWidth() / 2f, ty + text.getTextSize() * 2.9f, text);
-            canvas.drawText(String.format("가로 %d%% · 세로 %d%%", pctX(), pctY()),
+            canvas.drawText(getString(R.string.pick_pos_fmt, pctX(), pctY()),
                     getWidth() / 2f, ty + text.getTextSize() * 4.4f, text);
         }
 
@@ -113,7 +118,7 @@ public class PickPositionActivity extends Activity {
                 SharedPreferences.Editor ed = prefs.edit().putInt(keyX, pctX()).putInt(keyY, pctY());
                 ed.apply();
                 Toast.makeText(getContext(),
-                        String.format("저장했어요: 가로 %d%% · 세로 %d%%", pctX(), pctY()),
+                        getString(R.string.pick_saved, pctX(), pctY()),
                         Toast.LENGTH_SHORT).show();
                 finish();
             }

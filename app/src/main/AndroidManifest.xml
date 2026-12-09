@@ -27,7 +27,7 @@
             android:name=".TestListActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:label="테스트용 목록" />
+            android:label="@string/test_list_label" />
 
         <activity
             android:name=".PickPositionActivity"
@@ -56,7 +56,7 @@
         <receiver
             android:name=".SwipeWidget"
             android:exported="false"
-            android:label="쉬운 스와이프 켜기/끄기">
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -64,6 +64,13 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- '로그 보내기' 파일을 메일 앱에 건네줌 -->
+        <provider
+            android:name=".LogProvider"
+            android:authorities="com.easyswipe.app.logs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service
             android:name=".SwipeService"

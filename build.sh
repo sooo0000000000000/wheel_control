@@ -21,6 +21,7 @@ W="$TOOLS/build-work"   # 한글/공백 없는 경로에서 작업
 
 rm -rf "$W" && mkdir -p "$W/gen" "$W/classes" "$W/dex"
 cp -r "$SRC" "$W/src"
+cp -r "$SRC/../github/java" "$W/src-github"   # GitHub 배포판 전용 코드(앱 자체 업데이트)
 cp "$KEYSTORE" "$W/key.jks"
 SRC="$W/src"
 KEYSTORE="$W/key.jks"
@@ -33,11 +34,12 @@ sed 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<ma
     "$SRC/AndroidManifest.xml" > "$W/AndroidManifest.xml"
 "$BT/aapt2.exe" link -I "$JAR" --manifest "$W/AndroidManifest.xml" \
     --min-sdk-version 26 --target-sdk-version 35 \
-    --version-code 24 --version-name 3.11 \
+    --version-code 25 --version-name 3.12 \
     --java "$W/gen" -o "$W/base.apk" "$W/res.zip"
 
 # 3) 자바 컴파일
-find "$SRC/java" "$W/gen" -name '*.java' > "$W/sources.txt"
+# GitHub 배포판: 앱 자체 업데이트 코드(src/github)도 함께 넣는다 (Play 배포판은 Gradle bundlePlayRelease로)
+find "$SRC/java" "$W/src-github" "$W/gen" -name '*.java' > "$W/sources.txt"
 javac -encoding UTF-8 -source 17 -target 17 -nowarn -Xlint:-options \
     -classpath "$JAR" -d "$W/classes" @"$W/sources.txt"
 

@@ -17,8 +17,7 @@ final class Control {
     static void start(Context c) {
         Prefs.get(c).edit().putBoolean(Prefs.VISIBLE, true).commit();
         if (!SwipeService.isRunning()) {
-            Toast.makeText(c, "접근성에서 '쉬운 스와이프'를 켜 주세요. 켜면 버튼이 바로 나타나요.",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(c, Lang.s(c, R.string.need_a11y_toast), Toast.LENGTH_LONG).show();
             Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);

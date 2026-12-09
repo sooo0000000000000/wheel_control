@@ -91,7 +91,10 @@ public class SwipeService extends AccessibilityService
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        DebugLog.init(this);
+        DebugLog.log("service connected");
         instance = this;
+        watchInputDevices();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         prefs = Prefs.get(this);
         prefs.registerOnSharedPreferenceChangeListener(this);
@@ -251,11 +254,39 @@ public class SwipeService extends AccessibilityService
     @Override
     protected boolean onKeyEvent(android.view.KeyEvent e) {
         int k = e.getKeyCode();
+        InputDevice dev = e.getDevice();
+        boolean remoteKey = isRemoteKeyDevice(dev);
+        if (remoteKey && e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            // 로그에는 리모컨 키만 적는다(블루투스 키보드 등으로 친 글자는 남기지 않음)
+            DebugLog.log("key " + android.view.KeyEvent.keyCodeToString(k) + " dev=" + DebugLog.describe(dev));
+        }
+        if (penMode && isRemoteDevice(dev)) handler.post(() -> remoteSeenInPenMode(0));   // 리모컨 버튼 → 다시 가로챔
+        int dir = scrollKeyDir(k);
+        if (dir != 0) {
+            // 리모컨의 밝기·볼륨 버튼 → 위/아래 버튼과 같은 스와이프. 휴대폰 자체 버튼은 그대로 둔다
+            if (prefs == null || !remoteKey || !prefs.getBoolean(Prefs.REMOTE, Prefs.DEF_REMOTE)
+                    || !scrollKeyOn(k)) return false;
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                handler.post(() -> {
+                    if (penMode) remoteSeenInPenMode(0);
+                    swipe(dir > 0,
+                            prefs.getInt(Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE),
+                            prefs.getInt(Prefs.REMOTE_DURATION, Prefs.DEF_REMOTE_DURATION));
+                });
+            }
+            return true;                            // 누름·뗌 모두 삼켜서 원래 기능(밝기·볼륨)은 안 바뀌게
+        }
         if (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
             // 기기에 따라(예: Boox 이북리더기) 리모컨 좌/우 버튼이 터치가 아니라 방향키로 들어온다
             if (prefs == null || !isRemoteDevice(e.getDevice())) return false;
             final float dx = k == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? 1 : -1;   // 터치 신호와 같은 부호
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP) {
+                // 누를 때 가로챈 키는 뗄 때도 가로챈다(뗌만 앱으로 새 나가지 않게)
+                boolean taken = sideKeysTaken.remove(k);
+                return taken || comboSide(dx) || sideShortcutOn(dx);
+            }
             if (!comboSide(dx) && !sideShortcutOn(dx)) return false;
+            sideKeysTaken.add(k);
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                 handler.post(() -> sideButton(dx));
             }
@@ -271,6 +302,8 @@ public class SwipeService extends AccessibilityService
         }
         return true;
     }
+
+    private final java.util.Set<Integer> sideKeysTaken = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     private void onCenterPressed() {
         disarmCombo(true);                      // 앞서 누른 가운데 버튼은 조합이 아니었음
@@ -328,6 +361,53 @@ public class SwipeService extends AccessibilityService
         if (d == null || d.isVirtual()) return false;
         if (Build.VERSION.SDK_INT >= 29 && !d.isExternal()) return false;
         return d.supportsSource(InputDevice.SOURCE_STYLUS) || d.supportsSource(InputDevice.SOURCE_TOUCHSCREEN);
+    }
+
+    /** 외부(블루투스 등) 장치인지. 안드로이드 9 이하는 알 수 없어 제조사 번호가 있으면 외부로 본다 */
+    private static boolean isExternalDevice(InputDevice d) {
+        if (Build.VERSION.SDK_INT >= 29) return d.isExternal();
+        return d.getVendorId() != 0;
+    }
+
+    /**
+     * 리모컨에서 온 키인지. 블루투스 리모컨은 터치(스타일러스) 장치와 버튼(밝기·볼륨 등) 장치로
+     * 나뉘어 잡히는 경우가 많아서, 리모컨 터치 장치와 같은 기기(제조사·제품 번호 또는 이름)인 버튼 장치도 리모컨으로 본다.
+     */
+    private static boolean isRemoteKeyDevice(InputDevice d) {
+        if (d == null || d.isVirtual()) return false;
+        if (isRemoteDevice(d)) return true;
+        if (!isExternalDevice(d)) return false;
+        String name = d.getName();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice r = InputDevice.getDevice(id);
+            if (r == null || r.getId() == d.getId() || !isRemoteDevice(r)) continue;
+            if (r.getVendorId() != 0 && r.getVendorId() == d.getVendorId()
+                    && r.getProductId() == d.getProductId()) return true;
+            String rn = r.getName();
+            if (rn != null && name != null && !rn.isEmpty() && !name.isEmpty()
+                    && (name.startsWith(rn) || rn.startsWith(name))) return true;
+        }
+        return false;
+    }
+
+    /** 밝기·볼륨 키의 방향: 1 = 위(＋), -1 = 아래(－), 0 = 해당 없음 */
+    private static int scrollKeyDir(int k) {
+        switch (k) {
+            case android.view.KeyEvent.KEYCODE_VOLUME_UP:
+            case android.view.KeyEvent.KEYCODE_BRIGHTNESS_UP:
+                return 1;
+            case android.view.KeyEvent.KEYCODE_VOLUME_DOWN:
+            case android.view.KeyEvent.KEYCODE_BRIGHTNESS_DOWN:
+                return -1;
+            default:
+                return 0;
+        }
+    }
+
+    private boolean scrollKeyOn(int k) {
+        boolean volume = k == android.view.KeyEvent.KEYCODE_VOLUME_UP || k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN;
+        return volume ? prefs.getBoolean(Prefs.KEY_VOLUME, Prefs.DEF_KEY_VOLUME)
+                : prefs.getBoolean(Prefs.KEY_BRIGHTNESS, Prefs.DEF_KEY_BRIGHTNESS);
     }
 
     // ---- 2배속: 화면 왼쪽 가장자리를 누르고 있는 동안 2배속(인스타그램·유튜브 공통).
@@ -423,12 +503,23 @@ public class SwipeService extends AccessibilityService
 
     private void toggleComments() {
         android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+        if (root == null) { DebugLog.log("comments: no root"); return; }
         if (commentsOpen(root)) {
+            DebugLog.log("comments: open -> back (root=" + root.getPackageName() + ")");
             performGlobalAction(GLOBAL_ACTION_BACK);
+            // 닫힌 뒤 영상 다시 재생은 watchIgComments 가 맡는다(뒤로가기 키 등 다른 방법으로 닫아도 똑같이)
             return;
         }
+        igPlayingBeforeComments = "com.instagram.android".equals(currentPkg) && musicActive();
+        if (igPlayingBeforeComments) {
+            igCommentsSeenOpen = false;
+            igWatchUntil = android.os.SystemClock.uptimeMillis() + 30 * 60 * 1000L;
+            handler.removeCallbacks(watchIgComments);
+            handler.postDelayed(watchIgComments, 800);
+        }
         android.view.accessibility.AccessibilityNodeInfo btn = findCommentButton(root);
+        DebugLog.log("comments: closed -> open, button=" + (btn == null ? "null" : idOf(btn) + "/" + descOf(btn))
+                + " root=" + root.getPackageName());
         if (btn != null) {
             clickNode(btn);
         } else if (!tapYoutubeComment(root)) {
@@ -439,6 +530,77 @@ public class SwipeService extends AccessibilityService
         lastHandleTop = -1;
         handler.postDelayed(this::expandComments, 450);
     }
+
+    private boolean igPlayingBeforeComments;
+
+    private boolean musicActive() {
+        try {
+            return ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
+        } catch (Exception e) {
+            return true;      // 알 수 없으면 건드리지 않는다
+        }
+    }
+
+    private boolean igCommentsSeenOpen;
+    private long igWatchUntil;
+
+    /**
+     * 인스타그램에서 이 앱으로 연 댓글 창이 닫히는지 지켜본다. 리모컨 단축 버튼이든 뒤로가기 키든
+     * 어떤 방법으로 닫혀도, 닫힌 뒤 영상이 멈춰 있으면 다시 재생한다.
+     */
+    private final Runnable watchIgComments = new Runnable() {
+        @Override public void run() {
+            if (!igPlayingBeforeComments || !"com.instagram.android".equals(currentPkg)
+                    || android.os.SystemClock.uptimeMillis() > igWatchUntil) {
+                igPlayingBeforeComments = false;
+                return;
+            }
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && "com.instagram.android".contentEquals(String.valueOf(root.getPackageName()))) {
+                boolean open = igCommentsOpenFast(root) || commentsOpen(root);
+                if (open) {
+                    igCommentsSeenOpen = true;
+                } else if (igCommentsSeenOpen) {
+                    igPlayingBeforeComments = false;
+                    // 인스타그램이 스스로 다시 재생하면 0.3초 안에 소리가 난다 → 그때까지 안 나면 눌러서 재생
+                    handler.removeCallbacks(resumeIgVideo);
+                    handler.postDelayed(resumeIgVideo, 350);
+                    return;
+                } else if (android.os.SystemClock.uptimeMillis() > igWatchUntil - 30 * 60 * 1000L + 5000) {
+                    igPlayingBeforeComments = false;      // 5초가 지나도 댓글 창이 안 열렸으면 그만 지켜본다
+                    return;
+                }
+            }
+            handler.postDelayed(this, 150);
+        }
+    };
+
+    /** 인스타그램 댓글 창이 열려 있는지 빠르게(전체 화면을 훑지 않고) 확인 */
+    private static boolean igCommentsOpenFast(android.view.accessibility.AccessibilityNodeInfo root) {
+        for (String id : new String[]{"com.instagram.android:id/layout_comment_thread_edittext_multiline",
+                "com.instagram.android:id/bottom_sheet_drag_handle_frame"}) {
+            try {
+                for (android.view.accessibility.AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(id)) {
+                    if (n.isVisibleToUser()) return true;
+                }
+            } catch (Exception ignored) { }
+        }
+        return false;
+    }
+
+    /** 댓글을 닫은 뒤 인스타그램 영상이 멈춰 있으면 영상을 한 번 눌러 다시 재생한다 */
+    private final Runnable resumeIgVideo = () -> {
+        if (!"com.instagram.android".equals(currentPkg) || musicActive() || gestureRunning || speedOn) return;
+        android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || commentsOpen(root)) return;
+        Rect media = videoBounds();
+        if (media == null || media.height() < screenSize().heightPixels * 0.2f) return;   // 영상 위치를 모르면 누르지 않음
+        DebugLog.log("comments closed but video paused -> tap to resume");
+        Path p = new Path();
+        p.moveTo(media.exactCenterX(), media.exactCenterY());
+        dispatchGesture(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build(), null, handler);
+    };
 
     private int expandTries;
     private int lastHandleTop;
@@ -516,9 +678,24 @@ public class SwipeService extends AccessibilityService
         return d == null ? "" : d.toString();
     }
 
+    /**
+     * '좋아요/싫어요' 버튼인지(절대 누르면 안 됨). 휴대폰 실측(2026-12) 기준 앱별·언어별 이름:
+     * 인스타그램 like_button = 좋아요 / いいね！ / 讚 / 赞,
+     * 유튜브 댓글의 좋아요·싫어요 = 高く評価·低く評価 / 喜歡·不喜歡 / 赞·不喜欢
+     */
+    private static final String[] LIKE_WORDS = {"좋아요", "싫어요", "like", "いいね", "評価", "讚", "赞", "喜歡", "喜欢"};
+
+    /** 댓글을 뜻하는 말(한국어·영어·일본어·번체·간체). 유튜브 실측: 댓글 입력칸 'コメント...' / '留言...' / '评论…' */
+    private static final String[] COMMENT_WORDS = {"댓글", "comment", "コメント", "留言", "评论", "評論"};
+
+    private static boolean hasAny(String s, String[] words) {
+        for (String w : words) if (s.contains(w)) return true;
+        return false;
+    }
+
     private static boolean isLike(android.view.accessibility.AccessibilityNodeInfo n) {
         String s = (idOf(n) + " " + descOf(n) + " " + (n.getText() == null ? "" : n.getText())).toLowerCase();
-        return s.contains("좋아요") || s.contains("like") || s.contains("싫어요");
+        return hasAny(s, LIKE_WORDS);
     }
 
     /** 댓글 창이 열려 있는지: 댓글 입력칸이 보이면 열린 것 */
@@ -531,7 +708,10 @@ public class SwipeService extends AccessibilityService
             if (id.endsWith(":id/layout_comment_thread_edittext_multiline")) return true;   // 인스타그램
             CharSequence t = n.getText();
             String text = t == null ? "" : t.toString();
-            if (n.isEditable() && (text.contains("댓글") || id.contains("comment"))) return true;
+            CharSequence hintCs = Build.VERSION.SDK_INT >= 26 ? n.getHintText() : null;
+            String hint = hintCs == null ? "" : hintCs.toString();
+            if (n.isEditable() && (hasAny(text.toLowerCase(), COMMENT_WORDS) || hasAny(hint.toLowerCase(), COMMENT_WORDS)
+                    || id.contains("comment"))) return true;                                // 유튜브 댓글 입력칸(언어별)
             if (text.startsWith("댓글 올리기") || text.startsWith("Add a comment")) return true;   // 유튜브
         }
         return false;
@@ -551,7 +731,8 @@ public class SwipeService extends AccessibilityService
             String d = descOf(n).trim();
             String low = d.toLowerCase();
             if (d.startsWith("댓글") || low.startsWith("comment") || low.startsWith("view comments")
-                    || d.contains("댓글 보기")) {
+                    || d.contains("댓글 보기")
+                    || d.startsWith("コメント") || d.startsWith("留言") || d.startsWith("评论") || d.startsWith("評論")) {
                 return n;
             }
         }
@@ -594,14 +775,154 @@ public class SwipeService extends AccessibilityService
         // 선택하지 않은 앱에서는 가로채지 않음 → 리모컨 원래 기능 그대로
         boolean on = prefs.getBoolean(Prefs.REMOTE, Prefs.DEF_REMOTE);
         boolean legacy = on && (Build.VERSION.SDK_INT < 34 || prefs.getBoolean(Prefs.REMOTE_LEGACY, false));
+        boolean grab = on && !legacy && remoteConnected;
+        if (!grab) penMode = false;
         if (Build.VERSION.SDK_INT >= 34) {
             AccessibilityServiceInfo info = getServiceInfo();
             if (info != null) {
-                info.setMotionEventSources(on && !legacy ? InputDevice.SOURCE_STYLUS : 0);
+                // S펜 사용 중: '보기만' 하는 기능이 있으면 입력은 그대로 앱에 보내며 지켜봄,
+                // 없으면 가로채기를 끄고 감시 창으로 리모컨을 기다림
+                info.setMotionEventSources(grab && penMode ? 0 : grab ? InputDevice.SOURCE_STYLUS : 0);
+                if (grab && penMode && setObserved(info, InputDevice.SOURCE_STYLUS)) {
+                    info.setMotionEventSources(InputDevice.SOURCE_STYLUS);
+                    observing = true;
+                } else {
+                    setObserved(info, 0);
+                    observing = false;
+                }
                 setServiceInfo(info);
             }
         }
-        if (legacy) addCatchers(); else removeCatchers();
+        if (grab && penMode && !observing) addPenWatch(); else removePenWatch();
+        if (legacy && remoteConnected) addCatchers(); else removeCatchers();
+        DebugLog.log("remote setting: on=" + on + " legacy=" + legacy + " remoteConnected=" + remoteConnected
+                + " grab=" + grab + " penMode=" + penMode + " observing=" + observing
+                + " penWatch=" + (penWatch != null) + " catchers=" + (catchL != null));
+    }
+
+    // ---------------------------------------------------------------- 리모컨 연결 확인
+    //
+    // 리모컨(블루투스 스타일러스·터치 장치)이 연결돼 있을 때만 스타일러스 입력을 가로챈다.
+    // 리모컨 연결을 끊으면 가로채기를 아예 끄므로 S펜이 원래대로 동작한다.
+
+    private boolean remoteConnected = false;
+    private android.hardware.input.InputManager.InputDeviceListener devListener;
+
+    private void watchInputDevices() {
+        android.hardware.input.InputManager im =
+                (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+        if (im == null) { remoteConnected = true; return; }
+        if (devListener == null) {
+            devListener = new android.hardware.input.InputManager.InputDeviceListener() {
+                @Override public void onInputDeviceAdded(int id) { devicesChanged("added", id); }
+                @Override public void onInputDeviceRemoved(int id) { devicesChanged("removed", id); }
+                @Override public void onInputDeviceChanged(int id) { devicesChanged("changed", id); }
+            };
+            im.registerInputDeviceListener(devListener, handler);
+        }
+        StringBuilder s = new StringBuilder("input devices:");
+        for (int id : InputDevice.getDeviceIds()) s.append("\n    ").append(DebugLog.describe(InputDevice.getDevice(id)));
+        DebugLog.log(s.toString());
+        remoteConnected = findRemote();
+    }
+
+    private boolean findRemote() {
+        for (int id : InputDevice.getDeviceIds()) {
+            if (isRemoteDevice(InputDevice.getDevice(id))) return true;
+        }
+        return false;
+    }
+
+    private void devicesChanged(String what, int id) {
+        DebugLog.log("input device " + what + ": " + DebugLog.describe(InputDevice.getDevice(id)));
+        boolean now = findRemote();
+        if (now == remoteConnected) return;
+        remoteConnected = now;
+        DebugLog.log("remote " + (now ? "connected" : "disconnected"));
+        if (!now) { penMode = false; handler.removeCallbacks(leavePen); }
+        if (prefs != null) applyRemoteSetting();
+    }
+
+    // ---------------------------------------------------------------- S펜(기기 안에 든 펜)
+    //
+    // 리모컨 신호를 가로채는 설정(스타일러스 입력)은 S펜 입력까지 함께 가로챈다.
+    // 그래서 기기 자체 펜이 다가오면(호버) 그때부터 펜 입력은 그대로 앱에 보내고(펜 모드),
+    // 리모컨을 다시 쓰면 가로채기를 되살린다. 펜 모드에서 리모컨을 처음 누른 한 번은 원래 동작(짧은 스와이프)대로 간다.
+
+    private boolean penMode = false;
+    private boolean observing = false;
+
+    /** AccessibilityServiceInfo.setObservedMotionEventSources (안드로이드 15+, 기기에 없으면 false) */
+    private static boolean setObserved(AccessibilityServiceInfo info, int sources) {
+        if (Build.VERSION.SDK_INT < 35) return false;
+        try {
+            AccessibilityServiceInfo.class.getMethod("setObservedMotionEventSources", int.class)
+                    .invoke(info, sources);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+    private boolean waitRemoteDown = false;     // 가로채기를 되살린 직후: 진행 중이던 신호의 나머지는 버림
+    private View penWatch;
+
+    /** 기기에 내장된 펜(S펜 등)의 입력인지 */
+    private static boolean isBuiltInPen(MotionEvent e) {
+        InputDevice d = e.getDevice();
+        if (d == null || d.isVirtual()) return false;
+        if (Build.VERSION.SDK_INT >= 29 && d.isExternal()) return false;
+        if ((e.getSource() & InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS) return true;
+        int tool = e.getToolType(0);
+        return tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
+    }
+
+    private void enterPenMode() {
+        if (penMode) return;
+        DebugLog.log("pen mode ON");
+        penMode = true;
+        handler.removeCallbacks(leavePen);
+        remotePoints.clear();
+        applyRemoteSetting();
+    }
+
+    private final Runnable leavePen = () -> {
+        if (!penMode) return;
+        DebugLog.log("pen mode OFF (remote used)");
+        penMode = false;
+        waitRemoteDown = true;
+        applyRemoteSetting();
+    };
+
+    /** 리모컨을 다시 씀 → 지금 신호가 끝날 즈음 가로채기를 되살림 */
+    private void remoteSeenInPenMode(long delayMs) {
+        if (!penMode) return;
+        handler.removeCallbacks(leavePen);
+        handler.postDelayed(leavePen, delayMs);
+    }
+
+    /** 안드로이드 14: 가로채기를 끈 동안 리모컨 터치를 알아채는 1px 감시 창 */
+    @SuppressLint("ClickableViewAccessibility")
+    private void addPenWatch() {
+        if (penWatch != null || wm == null) return;
+        penWatch = new View(this);
+        penWatch.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                DebugLog.log("penWatch outside dev=" + DebugLog.describe(e.getDevice()));
+                if (isRemote(e)) remoteSeenInPenMode(400);
+            }
+            return false;
+        });
+        try {
+            wm.addView(penWatch, catcherParams());
+        } catch (Exception ex) {
+            penWatch = null;
+        }
+    }
+
+    private void removePenWatch() {
+        if (penWatch == null) return;
+        try { wm.removeView(penWatch); } catch (Exception ignored) { }
+        penWatch = null;
     }
 
     // ---------------------------------------------------------------- Android 13 이하: 투명 창 방식
@@ -645,6 +966,13 @@ public class SwipeService extends AccessibilityService
         catchLpR = catcherParams();
         catchL.setOnTouchListener((v, e) -> onCatch(e));
         catchR.setOnTouchListener((v, e) -> onCatch(e));
+        // S펜이 다가오면(호버) 투명 창을 치워 펜이 바로 앱에 닿게 함. 리모컨을 다시 쓰면 되살아남
+        View.OnHoverListener pen = (v, e) -> {
+            if (isBuiltInPen(e)) penHoldCatchers();
+            return false;
+        };
+        catchL.setOnHoverListener(pen);
+        catchR.setOnHoverListener(pen);
         try {
             wm.addView(catchL, catchLpL);
             wm.addView(catchR, catchLpR);
@@ -728,6 +1056,12 @@ public class SwipeService extends AccessibilityService
             curIsRemote = isRemote(e);
             fingerPts.clear();
             fingerDownTime = e.getEventTime();
+            penStroke = !curIsRemote && isBuiltInPen(e);
+        }
+        if (a != MotionEvent.ACTION_MOVE) logMotion("catch", e);
+        if (penStroke) {                           // 호버 없이 바로 닿은 S펜: 이번 획은 버리고 투명 창을 치움
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) penHoldCatchers();
+            return true;
         }
         float ox = e.getRawX() - e.getX(), oy = e.getRawY() - e.getY();
         if (curIsRemote) {
@@ -770,6 +1104,16 @@ public class SwipeService extends AccessibilityService
         }
     }
 
+    private boolean penStroke = false;
+
+    /** S펜을 쓰는 동안은 리모컨을 다시 쓸 때까지 투명 창을 치워 둔다 */
+    private void penHoldCatchers() {
+        if (catching) DebugLog.log("catchers off for pen");
+        fingerHoldUntil = Long.MAX_VALUE / 4;
+        handler.removeCallbacks(recatch);
+        if (catching) setCatching(false);
+    }
+
     private void holdFinger() {
         fingerHoldUntil = android.os.SystemClock.uptimeMillis() + FINGER_HOLD_MS;
         handler.removeCallbacks(recatch);
@@ -781,7 +1125,35 @@ public class SwipeService extends AccessibilityService
 
     @Override
     public void onMotionEvent(MotionEvent e) {
+        logMotion("a11y", e);
+        if (isBuiltInPen(e)) {                     // S펜: 가로채지 말고 앱에 보내기
+            enterPenMode();
+            return;
+        }
+        if (penMode) {                             // (15+) 보기만 하는 중에 리모컨을 씀 → 이 신호는 그대로 가고, 다음부터 가로챔
+            if (isRemote(e) && e.getActionMasked() == MotionEvent.ACTION_UP) remoteSeenInPenMode(0);
+            return;
+        }
+        if (waitRemoteDown) {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return;
+            waitRemoteDown = false;
+        }
         onRemoteMotion(e);
+    }
+
+    private int skippedMoves = 0;
+
+    /** 움직임 로그: 누름/뗌/호버 시작·끝만 적고, 그 사이 움직임은 개수만 센다 */
+    private void logMotion(String where, MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_MOVE || a == MotionEvent.ACTION_HOVER_MOVE) { skippedMoves++; return; }
+        InputDevice d = e.getDevice();
+        DebugLog.log(where + " " + MotionEvent.actionToString(a) + " src=0x" + Integer.toHexString(e.getSource())
+                + " tool=" + e.getToolType(0) + " (" + Math.round(e.getRawX()) + "," + Math.round(e.getRawY()) + ")"
+                + " moves=" + skippedMoves + " dev=" + (d == null ? "null" : d.getName()
+                + (Build.VERSION.SDK_INT >= 29 ? (d.isExternal() ? " ext" : " int") : ""))
+                + " pen=" + penMode);
+        skippedMoves = 0;
     }
 
     private void onRemoteMotion(MotionEvent e) {
@@ -1024,6 +1396,8 @@ public class SwipeService extends AccessibilityService
         if (edgeFast) units = Math.max(units, edgeUnits);
         boolean isButton = units == 0;
         if (isButton) {
+            // '상하 버튼으로 위/아래 넘기기'를 끄면 리모컨 상하 버튼으로는 넘기지 않는다
+            if (!prefs.getBoolean(Prefs.KEY_UPDOWN, Prefs.DEF_KEY_UPDOWN)) return;
             swipe(showAbove,
                     prefs.getInt(Prefs.REMOTE_DISTANCE, Prefs.DEF_REMOTE_DISTANCE),
                     prefs.getInt(Prefs.REMOTE_DURATION, Prefs.DEF_REMOTE_DURATION));
@@ -1164,6 +1538,15 @@ public class SwipeService extends AccessibilityService
     public void onDestroy() {
         removeOverlay();
         removeCatchers();
+        removePenWatch();
+        handler.removeCallbacks(leavePen);
+        DebugLog.log("service destroyed");
+        if (devListener != null) {
+            try {
+                ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(devListener);
+            } catch (Exception ignored) { }
+            devListener = null;
+        }
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         instance = null;
         SwipeWidget.updateAll(this);
@@ -1186,6 +1569,7 @@ public class SwipeService extends AccessibilityService
             case Prefs.SIZE:
             case Prefs.ALPHA:
             case Prefs.COLOR:
+            case Prefs.SIDE_BUTTONS:
                 if (overlay != null) { removeOverlay(); showOverlay(); }
                 break;
             default:
@@ -1216,11 +1600,34 @@ public class SwipeService extends AccessibilityService
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(size, size);
         LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(size, size);
         blp2.topMargin = dp(8);
-        overlay.addView(up, blp);
-        overlay.addView(down, blp2);
+        if (sideButtonsOn()) {
+            // 십자 모양: ▲ / ◀ ▶ / ▼
+            blp.gravity = Gravity.CENTER_HORIZONTAL;
+            blp2.gravity = Gravity.CENTER_HORIZONTAL;
+            TextView left = makeButton("◀", size, color);
+            TextView right = makeButton("▶", size, color);
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(size, size);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(size, size);
+            rlp.leftMargin = dp(8);
+            mid.addView(left, llp);
+            mid.addView(right, rlp);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            mlp.topMargin = dp(8);
+            overlay.addView(up, blp);
+            overlay.addView(mid, mlp);
+            overlay.addView(down, blp2);
+            attachTouch(left, DIR_LEFT);
+            attachTouch(right, DIR_RIGHT);
+        } else {
+            overlay.addView(up, blp);
+            overlay.addView(down, blp2);
+        }
 
-        attachTouch(up, true);
-        attachTouch(down, false);
+        attachTouch(up, DIR_UP);
+        attachTouch(down, DIR_DOWN);
 
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -1264,8 +1671,14 @@ public class SwipeService extends AccessibilityService
         return b;
     }
 
+    private static final int DIR_UP = 0, DIR_DOWN = 1, DIR_LEFT = 2, DIR_RIGHT = 3;
+
+    private boolean sideButtonsOn() {
+        return prefs.getBoolean(Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS);
+    }
+
     @SuppressLint("ClickableViewAccessibility")
-    private void attachTouch(View v, boolean isUp) {
+    private void attachTouch(View v, int dir) {
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         v.setOnTouchListener(new View.OnTouchListener() {
             float downRawX, downRawY;
@@ -1305,7 +1718,8 @@ public class SwipeService extends AccessibilityService
                             prefs.edit().putInt(Prefs.POS_X, lp.x).putInt(Prefs.POS_Y, lp.y).apply();
                         } else {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                            swipe(isUp);
+                            if (dir == DIR_LEFT || dir == DIR_RIGHT) swipeSide(dir == DIR_LEFT);
+                            else swipe(dir == DIR_UP);
                         }
                         return true;
                     case MotionEvent.ACTION_CANCEL:
@@ -1323,8 +1737,9 @@ public class SwipeService extends AccessibilityService
         if (overlay == null && lp == null) return;
         DisplayMetrics dm = screenSize();
         int size = dp(prefs.getInt(Prefs.SIZE, Prefs.DEF_SIZE));
-        int w = size;
-        int h = size * 2 + dp(8);
+        boolean sides = sideButtonsOn();
+        int w = sides ? size * 2 + dp(8) : size;
+        int h = sides ? size * 3 + dp(16) : size * 2 + dp(8);
         lp.x = Math.max(0, Math.min(lp.x, dm.widthPixels - w));
         lp.y = Math.max(0, Math.min(lp.y, dm.heightPixels - h));
     }
@@ -1460,11 +1875,76 @@ public class SwipeService extends AccessibilityService
     private int gestureToken = 0;
 
     private boolean pathHitsOverlay(float x, float top, float bottom) {
+        return rectHitsOverlay(x, top, x, bottom);
+    }
+
+    /** 스와이프가 지나가는 사각형(l~r, t~b)이 화면 위 버튼과 겹치는지 */
+    private boolean rectHitsOverlay(float l, float t, float r, float b) {
         if (overlay == null || lp == null) return false;
         int pad = dp(12);
         float left = lp.x - pad, right = lp.x + overlay.getWidth() + pad;
         float oTop = lp.y - pad, oBottom = lp.y + overlay.getHeight() + pad;
-        return x >= left && x <= right && bottom >= oTop && top <= oBottom;
+        return r >= left && l <= right && b >= oTop && t <= oBottom;
+    }
+
+    /**
+     * 좌우 스와이프(화면 위 ◀ ▶ 버튼).
+     * @param showLeft true(◀): 왼쪽(이전) 내용을 보기 위해 손가락을 오른쪽으로 끈다.
+     *                 false(▶): 오른쪽(다음) 내용을 보기 위해 손가락을 왼쪽으로 끈다.
+     */
+    private void swipeSide(boolean showLeft) {
+        if (speedOn) {
+            stopSpeed();
+            handler.postDelayed(() -> swipeSide(showLeft), 80);
+            return;
+        }
+        if (gestureRunning) {
+            if (pendingSwipes.size() < MAX_PENDING_SWIPES) {
+                pendingSwipes.add(new long[]{showLeft ? 2 : 3, 0, 0});
+            }
+            return;
+        }
+        DisplayMetrics dm = screenSize();
+        float w = dm.widthPixels, margin = 2;
+        float dist = Math.min(w * prefs.getInt(Prefs.SIDE_DISTANCE, Prefs.DEF_SIDE_DISTANCE) / 100f, w - margin * 2);
+        float cx = w * prefs.getInt(Prefs.SWIPE_X, Prefs.DEF_SWIPE_X) / 100f;
+        cx = Math.max(margin + dist / 2f, Math.min(w - margin - dist / 2f, cx));
+        float y = dm.heightPixels * prefs.getInt(Prefs.SWIPE_Y, Prefs.DEF_SWIPE_Y) / 100f;
+        float fromX = showLeft ? cx - dist / 2f : cx + dist / 2f;
+        float toX = showLeft ? cx + dist / 2f : cx - dist / 2f;
+        long duration = prefs.getInt(Prefs.DURATION, Prefs.DEF_DURATION);
+        Path path = new Path();
+        path.moveTo(fromX, y);
+        path.lineTo(toX, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, duration)).build();
+
+        // 안드로이드 13 이하 투명 창 방식: 가로 스와이프가 투명 창에 막히지 않게 잠깐 치운다
+        boolean hideCatch = catchL != null && catching;
+        if (hideCatch) {
+            handler.removeCallbacks(recatch);
+            setCatching(false);
+        }
+        if (rectHitsOverlay(Math.min(fromX, toX), y, Math.max(fromX, toX), y)) setOverlayTouchable(false);
+        gestureRunning = true;
+        final int token = ++gestureToken;
+        Runnable done = () -> {
+            if (token != gestureToken) return;
+            if (hideCatch) {
+                handler.removeCallbacks(recatch);
+                handler.postDelayed(recatch, 300);
+            }
+            finishGesture();
+        };
+        handler.postDelayed(() -> {
+            if (token != gestureToken) return;
+            boolean sent = dispatchGesture(g, new GestureResultCallback() {
+                @Override public void onCompleted(GestureDescription gd) { done.run(); }
+                @Override public void onCancelled(GestureDescription gd) { done.run(); }
+            }, handler);
+            if (!sent) done.run();
+        }, hideCatch ? 60 : 0);
+        handler.postDelayed(done, duration + 1600);   // 콜백이 오지 않는 경우를 대비한 안전장치
     }
 
     private void finishGesture() {
@@ -1477,7 +1957,8 @@ public class SwipeService extends AccessibilityService
             handler.post(() -> runWheel(p));
         } else if (!pendingSwipes.isEmpty()) {
             long[] s = pendingSwipes.poll();
-            handler.post(() -> swipe(s[0] == 1, (int) s[1], s[2]));
+            if (s[0] >= 2) handler.post(() -> swipeSide(s[0] == 2));
+            else handler.post(() -> swipe(s[0] == 1, (int) s[1], s[2]));
         }
     }
 
