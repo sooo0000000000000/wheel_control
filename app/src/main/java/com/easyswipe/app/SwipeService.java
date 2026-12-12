@@ -102,6 +102,7 @@ public class SwipeService extends AccessibilityService
         applyOverlayVisibility();
         SwipeWidget.updateAll(this);
         applyRemoteSetting();
+        watchDisplay();
         prefs.edit().putLong(Prefs.SERVICE_STATE, System.currentTimeMillis()).apply();   // 설정 화면 갱신용
     }
 
@@ -137,8 +138,67 @@ public class SwipeService extends AccessibilityService
 
     /** 가상버튼: 켜져 있고 지금 앱에 적용할 때만 화면에 띄운다 */
     private void applyOverlayVisibility() {
-        boolean want = prefs.getBoolean(Prefs.VISIBLE, false);
+        boolean want = prefs.getBoolean(Prefs.VISIBLE, false) && displayOn() && !keyguardLocked();
         if (want) showOverlay(); else removeOverlay();
+    }
+
+    // ---- 화면이 꺼져 있거나 AOD(Always On Display)일 때는 가상버튼을 숨긴다
+    private android.hardware.display.DisplayManager.DisplayListener displayListener;
+
+    /** 기본 화면이 완전히 켜져 있는지(AOD = STATE_DOZE / DOZE_SUSPEND 는 꺼진 것으로 본다) */
+    private boolean displayOn() {
+        try {
+            android.hardware.display.DisplayManager dmg =
+                    (android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE);
+            android.view.Display d = dmg == null ? null : dmg.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+            return d == null || d.getState() == android.view.Display.STATE_ON;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** 잠금 화면(PIN 입력 화면 포함)이 떠 있는지 */
+    private boolean keyguardLocked() {
+        try {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            return km != null && km.isKeyguardLocked();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // 잠금을 풀면(USER_PRESENT) 다시 보이게, 화면이 꺼지면 숨기게
+    private android.content.BroadcastReceiver screenReceiver;
+
+    private void watchDisplay() {
+        if (screenReceiver == null) {
+            screenReceiver = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, android.content.Intent i) {
+                    if (prefs != null) {
+                        applyOverlayVisibility();
+                        // 잠금이 풀리는 애니메이션 중에는 아직 잠김으로 나올 수 있어 한 번 더 확인
+                        handler.postDelayed(() -> { if (prefs != null) applyOverlayVisibility(); }, 600);
+                    }
+                }
+            };
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.content.Intent.ACTION_USER_PRESENT);
+            f.addAction(android.content.Intent.ACTION_SCREEN_ON);
+            f.addAction(android.content.Intent.ACTION_SCREEN_OFF);
+            registerReceiver(screenReceiver, f);
+        }
+        if (displayListener != null) return;
+        android.hardware.display.DisplayManager dmg =
+                (android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE);
+        if (dmg == null) return;
+        displayListener = new android.hardware.display.DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) { }
+            @Override public void onDisplayRemoved(int id) { }
+            @Override public void onDisplayChanged(int id) {
+                if (id == android.view.Display.DEFAULT_DISPLAY && prefs != null) applyOverlayVisibility();
+            }
+        };
+        dmg.registerDisplayListener(displayListener, handler);
     }
 
     @Override
@@ -354,6 +414,37 @@ public class SwipeService extends AccessibilityService
     private boolean sideShortcut(float dx) {
         if (!sideShortcutOn(dx)) return false;
         runShortcut(dx > 0 ? SC_COMMENT_ACTION : SC_SPEED_ACTION);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- 인스타그램 댓글 창 닫기
+
+    private static final String IG_ID = "com.instagram.android:id/";
+
+    private static android.view.accessibility.AccessibilityNodeInfo igFirst(
+            android.view.accessibility.AccessibilityNodeInfo root, String id) {
+        if (root == null) return null;
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l =
+                root.findAccessibilityNodeInfosByViewId(IG_ID + id);
+        if (l == null) return null;
+        for (android.view.accessibility.AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) return n;
+        return null;
+    }
+
+    /** 인스타 댓글 창이 열려 있고, 반쯤 내려가 있으며, 댓글 목록이 맨 위인지 */
+    private boolean igCommentSheetLowered() {
+        android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || igFirst(root, "layout_comment_thread_edittext_multiline") == null) return false;
+        android.view.accessibility.AccessibilityNodeInfo sheet = igFirst(root, "bottom_sheet_container_view");
+        if (sheet == null) return false;
+        Rect r = new Rect();
+        sheet.getBoundsInScreen(r);
+        if (r.top < screenSize().heightPixels * 0.25f) return false;          // 전체 화면 상태
+        android.view.accessibility.AccessibilityNodeInfo list = igFirst(root, "sticky_header_list");
+        if (list != null && list.getActionList().contains(
+                android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)) {
+            return false;                                                      // 목록을 위로 더 올릴 수 있으면 원래대로
+        }
         return true;
     }
 
@@ -1342,6 +1433,20 @@ public class SwipeService extends AccessibilityService
             return;
         }
 
+        // 인스타 댓글 창이 반쯤(약 60%) 내려온 상태에서 위 버튼 → 댓글 창 닫기
+        // (전체 화면일 때 위 버튼을 누르면 인스타그램이 먼저 창을 반쯤 줄이고, 한 번 더 누르면 닫힌다)
+        boolean igButton = "com.instagram.android".equals(currentPkg)
+                && !stepsRaw.isEmpty() && Math.abs(dy) >= dp(4) && Math.abs(dy) >= Math.abs(dx) * 1.5f;
+        if (igButton && dy > 0) {
+            float rawTotal = Math.abs(dy) * REMOTE_RANGE / h;
+            if (wheelUnits(stepsRaw) == 0 && exactButton(stepsRaw, rawTotal) && igCommentSheetLowered()) {
+                remotePoints.clear();
+                DebugLog.log("comments: lowered sheet + up -> back");
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                return;
+            }
+        }
+
         if (stepsRaw.isEmpty() || Math.abs(dy) < dp(4) || Math.abs(dy) < Math.abs(dx) * 1.5f) {
             // 탭·좌우 스와이프 등 다른 버튼은 원래 움직임 그대로 다시 재생한다
             // (신호를 다 받은 뒤 재생하므로, 늦어지는 만큼 재생은 두 배 빠르게)
@@ -1548,6 +1653,17 @@ public class SwipeService extends AccessibilityService
             devListener = null;
         }
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
+        if (displayListener != null) {
+            try {
+                ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE))
+                        .unregisterDisplayListener(displayListener);
+            } catch (Exception ignored) { }
+            displayListener = null;
+        }
+        if (screenReceiver != null) {
+            try { unregisterReceiver(screenReceiver); } catch (Exception ignored) { }
+            screenReceiver = null;
+        }
         instance = null;
         SwipeWidget.updateAll(this);
         Prefs.get(this).edit().putLong(Prefs.SERVICE_STATE, System.currentTimeMillis()).apply();   // 설정 화면 갱신용
@@ -1570,6 +1686,7 @@ public class SwipeService extends AccessibilityService
             case Prefs.ALPHA:
             case Prefs.COLOR:
             case Prefs.SIDE_BUTTONS:
+            case Prefs.UPDOWN_BUTTONS:
                 if (overlay != null) { removeOverlay(); showOverlay(); }
                 break;
             default:
@@ -1595,15 +1712,19 @@ public class SwipeService extends AccessibilityService
         overlay.setAlpha(alpha);
 
         int color = Prefs.color(this);
-        TextView up = makeButton("▲", size, color);
-        TextView down = makeButton("▼", size, color);
+        boolean ud = upDownButtonsOn(), side = sideButtonsOn();
+        if (!ud && !side) ud = true;               // 둘 다 끄지는 못하게 화면에서 막지만, 혹시 그래도 ▲ ▼는 보인다
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(size, size);
         LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(size, size);
         blp2.topMargin = dp(8);
-        if (sideButtonsOn()) {
-            // 십자 모양: ▲ / ◀ ▶ / ▼
-            blp.gravity = Gravity.CENTER_HORIZONTAL;
-            blp2.gravity = Gravity.CENTER_HORIZONTAL;
+        TextView up = null, down = null;
+        if (ud) {
+            up = makeButton("▲", size, color);
+            down = makeButton("▼", size, color);
+            attachTouch(up, DIR_UP);
+            attachTouch(down, DIR_DOWN);
+        }
+        if (side) {
             TextView left = makeButton("◀", size, color);
             TextView right = makeButton("▶", size, color);
             LinearLayout mid = new LinearLayout(this);
@@ -1613,21 +1734,26 @@ public class SwipeService extends AccessibilityService
             rlp.leftMargin = dp(8);
             mid.addView(left, llp);
             mid.addView(right, rlp);
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            mlp.topMargin = dp(8);
-            overlay.addView(up, blp);
-            overlay.addView(mid, mlp);
-            overlay.addView(down, blp2);
             attachTouch(left, DIR_LEFT);
             attachTouch(right, DIR_RIGHT);
+            if (ud) {
+                // 십자 모양: ▲ / ◀ ▶ / ▼
+                blp.gravity = Gravity.CENTER_HORIZONTAL;
+                blp2.gravity = Gravity.CENTER_HORIZONTAL;
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                mlp.topMargin = dp(8);
+                overlay.addView(up, blp);
+                overlay.addView(mid, mlp);
+                overlay.addView(down, blp2);
+            } else {
+                // 좌우 버튼만: ◀ ▶ 한 줄
+                overlay.addView(mid);
+            }
         } else {
             overlay.addView(up, blp);
             overlay.addView(down, blp2);
         }
-
-        attachTouch(up, DIR_UP);
-        attachTouch(down, DIR_DOWN);
 
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -1638,8 +1764,9 @@ public class SwipeService extends AccessibilityService
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         DisplayMetrics dm = screenSize();
-        lp.x = prefs.getInt(Prefs.POS_X, dm.widthPixels - size - dp(16));
-        lp.y = prefs.getInt(Prefs.POS_Y, dm.heightPixels / 2 - size);
+        // 처음 위치: 화면 오른쪽 끝에서 23dp 안쪽, 세로는 화면 높이의 약 50% 지점(버튼 위쪽 끝 기준)
+        lp.x = prefs.getInt(Prefs.POS_X, dm.widthPixels - size - dp(23));
+        lp.y = prefs.getInt(Prefs.POS_Y, Math.round(dm.heightPixels * 0.5013f));
         clampPosition();
 
         try {
@@ -1672,6 +1799,10 @@ public class SwipeService extends AccessibilityService
     }
 
     private static final int DIR_UP = 0, DIR_DOWN = 1, DIR_LEFT = 2, DIR_RIGHT = 3;
+
+    private boolean upDownButtonsOn() {
+        return prefs.getBoolean(Prefs.UPDOWN_BUTTONS, Prefs.DEF_UPDOWN_BUTTONS);
+    }
 
     private boolean sideButtonsOn() {
         return prefs.getBoolean(Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS);
@@ -1737,9 +1868,9 @@ public class SwipeService extends AccessibilityService
         if (overlay == null && lp == null) return;
         DisplayMetrics dm = screenSize();
         int size = dp(prefs.getInt(Prefs.SIZE, Prefs.DEF_SIZE));
-        boolean sides = sideButtonsOn();
+        boolean sides = sideButtonsOn(), ud = upDownButtonsOn() || !sides;
         int w = sides ? size * 2 + dp(8) : size;
-        int h = sides ? size * 3 + dp(16) : size * 2 + dp(8);
+        int h = sides ? (ud ? size * 3 + dp(16) : size) : size * 2 + dp(8);
         lp.x = Math.max(0, Math.min(lp.x, dm.widthPixels - w));
         lp.y = Math.max(0, Math.min(lp.y, dm.heightPixels - h));
     }

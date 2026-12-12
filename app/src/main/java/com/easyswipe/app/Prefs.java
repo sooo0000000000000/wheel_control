@@ -51,6 +51,7 @@ final class Prefs {
     static final String SC_COMMENT_KEY = "sc_comment_key";    // 댓글: 0 가운데→왼쪽, 1 왼쪽만
     static final int COMMENT_KEY_COMBO = 0, COMMENT_KEY_LEFT = 1;
 
+
     /** 가운데 버튼을 쓸 수 없는 기기(안드로이드 13 이하) */
     static boolean sideKeysOnly() {
         return android.os.Build.VERSION.SDK_INT < 34;
@@ -80,6 +81,8 @@ final class Prefs {
     static final boolean DEF_KEY_UPDOWN = true;
 
     // 화면 위 가상버튼의 좌우(◀ ▶) 버튼
+    static final String UPDOWN_BUTTONS = "updown_buttons";   // 상하(▲ ▼) 버튼 표시
+    static final boolean DEF_UPDOWN_BUTTONS = true;
     static final String SIDE_BUTTONS = "side_buttons";
     static final boolean DEF_SIDE_BUTTONS = false;
     static final String SIDE_DISTANCE = "side_distance";      // 화면 너비 대비 좌우 스와이프 거리(%)

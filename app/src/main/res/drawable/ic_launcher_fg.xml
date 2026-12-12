@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MITER Control 아이콘: 검은 바탕 위 흰 m (원본 icon.jpg 966px 좌표를 108dp 아이콘의 가운데 72dp 안에 맞춤) -->
+<!-- MITER Control 아이콘: 검은 바탕 위 흰 m (원본 icon_2.jpg 1080px 좌표를 108dp 아이콘의 가운데 72dp 안에 맞춤) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
   <group android:translateX="18" android:translateY="18"
-      android:scaleX="0.074534" android:scaleY="0.074534">
+      android:scaleX="0.0666667" android:scaleY="0.0666667">
     <path android:fillColor="#FFFFFF"
-        android:pathData="M215,263 H751 A70,70 0 0 1 821,333 V678 A25,25 0 0 1 796,703 H757 A25,25 0 0 1 732,678 V362 A15,15 0 0 0 717,347 H541 A15,15 0 0 0 526,362 V678 A25,25 0 0 1 501,703 H462 A25,25 0 0 1 437,678 V362 A15,15 0 0 0 422,347 H248 A15,15 0 0 0 233,362 V678 A25,25 0 0 1 208,703 H170 A25,25 0 0 1 145,678 V333 A70,70 0 0 1 215,263 Z" />
+        android:pathData="M298,343 H781 A60,60 0 0 1 841,403 V711 A25,25 0 0 1 816,736 H788 A25,25 0 0 1 763,711 V433 A15,15 0 0 0 748,418 H593 A15,15 0 0 0 578,433 V711 A25,25 0 0 1 553,736 H524 A25,25 0 0 1 499,711 V433 A15,15 0 0 0 484,418 H330 A15,15 0 0 0 315,433 V711 A25,25 0 0 1 290,736 H263 A25,25 0 0 1 238,711 V403 A60,60 0 0 1 298,343 Z" />
   </group>
 </vector>

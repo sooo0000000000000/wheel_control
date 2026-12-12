@@ -37,7 +37,7 @@
     <string name="basic_settings">基本設定</string>
     <string name="scroll_distance">1回でスクロールする距離</string>
     <string name="btn_distance_hint" formatted="false">ボタンを1回押したときに画面の高さの何%送るか</string>
-    <string name="side_buttons">左右ボタン（◀ ▶）も表示</string>
+    <string name="side_buttons">左右ボタン（◀ ▶）を表示</string>
     <string name="side_buttons_hint">◀ ▶ を押すと画面を左右に送ります（写真や電子書籍のページ送りなど）</string>
     <string name="side_distance">左右に送る距離</string>
     <string name="side_distance_hint" formatted="false">◀ ▶ を1回押したときに画面の幅の何%ドラッグするか</string>
@@ -208,4 +208,7 @@
     <string name="tabs_remote">ボタン</string>
     <string name="tabs_wheel">ホイール</string>
     <string name="tabs_buttons">画面ボタン</string>
+    <string name="updown_buttons_show">上下ボタン（▲ ▼）を表示</string>
+    <string name="updown_buttons_show_hint">▲ ▼ を押すと画面を上下に送ります</string>
+    <string name="privacy_btn">プライバシーポリシー</string>
 </resources>

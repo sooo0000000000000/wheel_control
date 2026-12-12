@@ -384,10 +384,22 @@ public class MainActivity extends Activity {
         card = dimBody(card, () -> Control.isShowing(this));
 
         subhead(card, str(R.string.basic_settings));
-        slider(card, str(R.string.scroll_distance), Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, "%",
+        // 상하(▲ ▼)·좌우(◀ ▶) 버튼을 각각 켜고 끈다. 둘 다 끌 수는 없다(하나를 끄면 다른 하나가 켜짐)
+        final CompoundButton udSw = toggle(card, str(R.string.updown_buttons_show), Prefs.UPDOWN_BUTTONS,
+                Prefs.DEF_UPDOWN_BUTTONS, str(R.string.updown_buttons_show_hint));
+        LinearLayout udBody = dimBody(card, () -> prefs.getBoolean(Prefs.UPDOWN_BUTTONS, Prefs.DEF_UPDOWN_BUTTONS));
+        slider(udBody, str(R.string.scroll_distance), Prefs.DISTANCE, Prefs.DEF_DISTANCE, 10, 90, "%",
                 str(R.string.btn_distance_hint));
-        toggle(card, str(R.string.side_buttons), Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS,
-                str(R.string.side_buttons_hint));
+        final CompoundButton sideSw = toggle(card, str(R.string.side_buttons), Prefs.SIDE_BUTTONS,
+                Prefs.DEF_SIDE_BUTTONS, str(R.string.side_buttons_hint));
+        udSw.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean(Prefs.UPDOWN_BUTTONS, on).apply();
+            if (!on && !sideSw.isChecked()) sideSw.setChecked(true);
+        });
+        sideSw.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean(Prefs.SIDE_BUTTONS, on).apply();
+            if (!on && !udSw.isChecked()) udSw.setChecked(true);
+        });
         LinearLayout side = dimBody(card, () -> prefs.getBoolean(Prefs.SIDE_BUTTONS, Prefs.DEF_SIDE_BUTTONS));
         slider(side, str(R.string.side_distance), Prefs.SIDE_DISTANCE, Prefs.DEF_SIDE_DISTANCE, 20, 90, "%",
                 str(R.string.side_distance_hint));
@@ -884,6 +896,13 @@ public class MainActivity extends Activity {
         llp.topMargin = dp(8);
         card.addView(logBtn, llp);
 
+        // 개인정보처리방침(Google Play 정책: 앱 안에서도 볼 수 있어야 함) → 브라우저로 연다
+        Button privacy = secondaryButton(str(R.string.privacy_btn));
+        privacy.setOnClickListener(x -> openPrivacyPolicy());
+        LinearLayout.LayoutParams plp = fullWidth();
+        plp.topMargin = dp(8);
+        card.addView(privacy, plp);
+
         if (UpdateChecker.ENABLED) {   // Play 배포판은 Play 스토어가 업데이트를 맡으므로 버튼 없음
             Button upd = secondaryButton(str(R.string.check_update));
             upd.setOnClickListener(x -> UpdateChecker.check(this, true));
@@ -897,6 +916,19 @@ public class MainActivity extends Activity {
         v.setGravity(Gravity.CENTER);
         v.setPadding(0, dp(14), 0, 0);
         card.addView(v, fullWidth());
+    }
+
+    static final String PRIVACY_URL = "https://sooo0000000000000.github.io/wheel_control/privacy.html";
+
+    private void openPrivacyPolicy() {
+        // 방침 페이지는 한국어·영어. 한국어가 아니면 영어 부분으로 바로 간다
+        boolean ko = getResources().getConfiguration().getLocales().get(0).getLanguage().equals("ko");
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_URL + (ko ? "" : "#en")));
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, PRIVACY_URL, Toast.LENGTH_LONG).show();
+        }
     }
 
     // =====================================================================

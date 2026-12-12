@@ -37,7 +37,7 @@
     <string name="basic_settings">Basic settings</string>
     <string name="scroll_distance">Scroll distance per press</string>
     <string name="btn_distance_hint" formatted="false">How far one press scrolls, as a % of screen height</string>
-    <string name="side_buttons">Also show left/right buttons (◀ ▶)</string>
+    <string name="side_buttons">Show left/right buttons (◀ ▶)</string>
     <string name="side_buttons_hint">◀ ▶ swipe the screen sideways (photos, e-book pages, etc.)</string>
     <string name="side_distance">Left/right swipe distance</string>
     <string name="side_distance_hint" formatted="false">How far one ◀ ▶ press drags, as a % of screen width</string>
@@ -208,4 +208,7 @@
     <string name="tabs_remote">Buttons</string>
     <string name="tabs_wheel">Wheel</string>
     <string name="tabs_buttons">On-screen</string>
+    <string name="updown_buttons_show">Show up/down buttons (▲ ▼)</string>
+    <string name="updown_buttons_show_hint">▲ ▼ scroll the screen up and down</string>
+    <string name="privacy_btn">Privacy policy</string>
 </resources>

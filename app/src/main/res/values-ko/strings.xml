@@ -37,7 +37,7 @@
     <string name="basic_settings">기본 설정</string>
     <string name="scroll_distance">한 번에 스크롤할 거리</string>
     <string name="btn_distance_hint" formatted="false">버튼을 한 번 누를 때 화면 높이의 몇 %만큼 넘길지</string>
-    <string name="side_buttons">좌우 버튼(◀ ▶)도 표시</string>
+    <string name="side_buttons">좌우 버튼(◀ ▶) 표시</string>
     <string name="side_buttons_hint">◀ ▶ 버튼을 누르면 화면을 좌우로 넘겨요(사진, 전자책 페이지 넘기기 등)</string>
     <string name="side_distance">좌우로 넘길 거리</string>
     <string name="side_distance_hint" formatted="false">◀ ▶ 버튼을 한 번 누를 때 화면 너비의 몇 %만큼 끌지</string>
@@ -208,4 +208,7 @@
     <string name="tabs_remote">리모컨 버튼</string>
     <string name="tabs_wheel">리모컨 휠</string>
     <string name="tabs_buttons">화면 위 가상버튼</string>
+    <string name="updown_buttons_show">상하 버튼(▲ ▼) 표시</string>
+    <string name="updown_buttons_show_hint">▲ ▼ 버튼을 누르면 화면을 위아래로 넘겨요</string>
+    <string name="privacy_btn">개인정보처리방침</string>
 </resources>
